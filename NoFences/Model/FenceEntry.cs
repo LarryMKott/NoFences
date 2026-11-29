@@ -72,16 +72,24 @@ namespace NoFences.Model
 
         public Icon ExtractIcon(ThumbnailProvider thumbnailProvider, int size)
         {
-            if (Type == EntryType.File)
+            try
             {
-                if (thumbnailProvider.IsSupported(Path))
-                    return thumbnailProvider.GenerateThumbnail(Path, size);
+                if (Type == EntryType.File)
+                {
+                    if (thumbnailProvider.IsSupported(Path))
+                        return thumbnailProvider.GenerateThumbnail(Path, size);
+                    else
+                        return IconUtil.GetShellItemIcon(Path, size) ?? Icon.ExtractAssociatedIcon(Path);
+                }
                 else
-                    return IconUtil.GetShellItemIcon(Path, size) ?? Icon.ExtractAssociatedIcon(Path);
+                {
+                    return IconUtil.GetShellItemIcon(Path, size) ?? IconUtil.FolderLarge;
+                }
             }
-            else
+            catch (Exception)
             {
-                return IconUtil.GetShellItemIcon(Path, size) ?? IconUtil.FolderLarge;
+                // 文件可能在状态缓存窗口内被外部删除：回退到通用图标，绝不让重绘崩溃
+                return IconUtil.FolderLarge;
             }
         }
 

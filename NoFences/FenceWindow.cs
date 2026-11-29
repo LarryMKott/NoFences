@@ -73,6 +73,10 @@ namespace NoFences
             get { return !string.IsNullOrEmpty(fenceInfo.PortalPath); }
         }
 
+        // 围栏已被移除（或应用正因恢复布局而退出）时抑制一切保存，
+        // 防止关闭冲刷把已删除/已导入的元数据重新写回磁盘
+        private bool removed;
+
         private FenceTabInfo ActiveTab
         {
             get { return fenceInfo.Tabs[fenceInfo.ActiveTabIndex]; }
@@ -252,6 +256,7 @@ namespace NoFences
         {
             if (MessageBox.Show(this, Resources.RemoveConfirm, Resources.RemoveTitle, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
             {
+                removed = true;   // 先标记再删除：关闭冲刷不得把元数据写回
                 FenceManager.Instance.RemoveFence(fenceInfo);
                 Close();
             }
@@ -291,11 +296,27 @@ namespace NoFences
 
             var dropPoint = PointToClient(new Point(e.X, e.Y));
 
-            // 拖回原围栏：执行条目重排（仅自定义顺序下有效）
+            // 拖回原围栏：命中其他标签头 = 收纳进该标签页；否则按落点重排（仅自定义顺序有效）
             string sourceId = e.Data.GetDataPresent("NoFencesItemId") ? (string)e.Data.GetData("NoFencesItemId") : null;
             if (sourceId == fenceInfo.Id.ToString())
             {
                 selfDropHandled = true;
+                if (HasMultipleTabs)
+                {
+                    int tab = HitTestTab(dropPoint);
+                    if (tab >= 0 && tab != fenceInfo.ActiveTabIndex)
+                    {
+                        FenceTabInfo selfTargetTab = fenceInfo.Tabs[tab];
+                        if (!selfTargetTab.Files.Contains(dragItemPath) && ItemExists(dragItemPath))
+                            selfTargetTab.Files.Add(dragItemPath);
+                        ActiveTab.Files.Remove(dragItemPath);
+                        fenceInfo.ActiveTabIndex = tab;   // 收纳后切换过去展示
+                        scrollOffset = 0;
+                        Save();
+                        Refresh();
+                        return;
+                    }
+                }
                 ReorderActiveTabItem(dragItemPath, dropPoint);
                 return;
             }
@@ -512,7 +533,19 @@ namespace NoFences
             }
             else
             {
+                // 先按条目数量钳制滚动偏移：内容变少（外部删除/门户切换）时单次重绘即回到有效区间
+                var entries = new List<FenceEntry>();
                 foreach (var entry in GetDisplayEntries())
+                    entries.Add(entry);
+                int columns = Math.Max(1, (Width - itemPadding) / (itemWidth + itemPadding));
+                int rows = (entries.Count + columns - 1) / columns;
+                int maxOffset = Math.Max(0, rows * (itemHeight + itemPadding) - (Height - entriesTop));
+                if (scrollOffset > maxOffset)
+                    scrollOffset = maxOffset;
+                if (scrollOffset < 0)
+                    scrollOffset = 0;
+
+                foreach (var entry in entries)
                 {
                     RenderEntry(e.Graphics, entry, x, y + entriesTop - scrollOffset);
 
@@ -542,6 +575,10 @@ namespace NoFences
                 e.Graphics.FillRectangle(new SolidBrush(Color.FromArgb(150, Color.Black)), new Rectangle(Width - scrollbarWidth, titleHeight + scrollOffset, scrollbarWidth, scrollbarHeight));
 
                 scrollOffset = Math.Min(scrollOffset, scrollHeight);
+            }
+            else
+            {
+                scrollOffset = 0;   // 内容不足一屏时清掉残留偏移（外部删除/门户切换后防空白）
             }
 
 
@@ -917,6 +954,7 @@ namespace NoFences
         {
             StopPortalWatcher();
             portalUnavailable = false;
+            scrollOffset = 0;   // 目录切换后从头显示，防内容变少时残留偏移导致空白
             if (string.IsNullOrEmpty(path))
             {
                 fenceInfo.PortalPath = null;
@@ -1203,6 +1241,9 @@ namespace NoFences
         private readonly object saveLock = new object();
         private void Save()
         {
+            // 围栏已移除，或正因恢复布局退出（磁盘上已是导入的新布局）时禁止写回
+            if (removed || Program.SuppressLayoutSave)
+                return;
             lock (saveLock)
             {
                 FenceManager.Instance.UpdateFence(fenceInfo);
@@ -1282,7 +1323,12 @@ namespace NoFences
         private void FenceWindow_MouseWheel(object sender, MouseEventArgs e)
         {
             if (scrollHeight < 1)
+            {
+                // 内容不足一屏：清除历史残留偏移（否则围栏会一直显示空白）
+                scrollOffset = 0;
+                Invalidate();
                 return;
+            }
 
             scrollOffset -= Math.Sign(e.Delta) * 10;
             if (scrollOffset < 0)

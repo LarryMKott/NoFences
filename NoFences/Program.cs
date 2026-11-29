@@ -25,6 +25,9 @@ namespace NoFences
             get { return privacyMasked; }
         }
 
+        /// <summary>恢复布局后重启退出期间为 true：围栏关闭冲刷不得把旧布局写回磁盘。</summary>
+        public static bool SuppressLayoutSave { get; set; }
+
         /// <summary>
         /// The main entry point for the application.
         /// </summary>
@@ -69,8 +72,9 @@ namespace NoFences
                     hotkeyWindow = new HotkeyWindow();
                     hotkeyWindow.HotkeyPressed += delegate { ToggleAllFences(); };
                     hotkeyWindow.PeekPressed += delegate { TogglePeek(); };
-                    hotkeyWindow.Register(HotkeyWindow.ShowHideHotkeyId, AppSettings.Instance.ShowHideHotkey);
-                    hotkeyWindow.Register(HotkeyWindow.PeekHotkeyId, AppSettings.Instance.PeekHotkey);
+                    bool showHideRegistered = hotkeyWindow.Register(HotkeyWindow.ShowHideHotkeyId, AppSettings.Instance.ShowHideHotkey);
+                    bool peekRegistered = hotkeyWindow.Register(HotkeyWindow.PeekHotkeyId, AppSettings.Instance.PeekHotkey);
+                    NotifyHotkeyFailure(showHideRegistered, peekRegistered);
                     hotkeyWindow.CommandReceived += delegate(int command)
                     {
                         if (command == DesktopInteraction.CommandToggleFences)
@@ -106,6 +110,20 @@ namespace NoFences
         }
 
         #region 托盘与全局切换
+
+        // 热键注册失败时用托盘气泡提示（被占用是常见原因，静默会让用户以为功能坏了）
+        private static void NotifyHotkeyFailure(bool showHideRegistered, bool peekRegistered)
+        {
+            if (showHideRegistered && peekRegistered)
+                return;
+            string failed = null;
+            if (!showHideRegistered)
+                failed = AppSettings.Instance.ShowHideHotkey;
+            if (!peekRegistered)
+                failed = failed == null ? AppSettings.Instance.PeekHotkey : failed + "、" + AppSettings.Instance.PeekHotkey;
+            if (trayIcon != null)
+                trayIcon.ShowBalloonTip(4000, "NoFences", string.Format(Resources.HotkeyRegisterFailed, failed), ToolTipIcon.Warning);
+        }
 
         private static void CreateTrayIcon()
         {
@@ -177,7 +195,11 @@ namespace NoFences
                         return;
                     }
                     if (MessageBox.Show(Resources.RestoreRestart, "NoFences", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+                    {
+                        // 磁盘上已是导入的新布局：退出冲刷不得用内存旧位置覆盖
+                        Program.SuppressLayoutSave = true;
                         RestartApplication();
+                    }
                 }
             };
 

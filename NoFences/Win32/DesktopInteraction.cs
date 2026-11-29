@@ -1,8 +1,11 @@
 using NoFences.Model;
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Runtime.InteropServices;
+using System.IO;
 using System.Text;
+using System.Threading;
 using System.Windows.Forms;
 
 namespace NoFences.Win32
@@ -40,6 +43,10 @@ namespace NoFences.Win32
         private static Point dragCurrent;
         private static Rectangle? rubberBand;
         private static Rectangle pendingRectangle;
+
+        // 左键按住状态自跟踪：GetAsyncKeyState 对快速注入序列可能失真，
+        // 自跟踪对物理与注入输入行为一致
+        private static bool dragButtonHeld;
 
         // 双击检测状态
         private static Point lastDownPoint;
@@ -99,8 +106,10 @@ namespace NoFences.Win32
         [DllImport("user32.dll")]
         private static extern int ReleaseDC(IntPtr hWnd, IntPtr hDC);
 
+        // DrawFocusRect 在部分新版 Windows（如 Build 26300 内测版）已从 gdi32 导出中移除，
+        // 改用 PatBlt DSTINVERT 逐边反色绘制等价的 XOR 橡皮筋边框
         [DllImport("gdi32.dll")]
-        private static extern bool DrawFocusRect(IntPtr hDC, ref RECT rect);
+        private static extern bool PatBlt(IntPtr hdc, int x, int y, int w, int h, uint rop);
 
         [DllImport("user32.dll")]
         private static extern short GetAsyncKeyState(int vKey);
@@ -142,15 +151,34 @@ namespace NoFences.Win32
             public int iItem;
         }
 
+        // 钩子回调委托必须常驻引用：若依赖调用点临时委托，GC 回收后钩子会静默失效
+        private static readonly LowLevelMouseProc HookProcThunk = HookProc;
+
         /// <summary>安装低级鼠标钩子；命令经 UI 消息窗口投递（1=切换围栏，2=框选建栏）。</summary>
         public static void Install(IntPtr uiMessageWindow)
         {
             uiWindowHandle = uiMessageWindow;
-            hookHandle = SetWindowsHookEx(WH_MOUSE_LL, HookProc, IntPtr.Zero, 0);
+            hookHandle = SetWindowsHookEx(WH_MOUSE_LL, HookProcThunk, IntPtr.Zero, 0);
+
+            // 图标矩形缓存在后台线程定时刷新：钩子回调与 UI 线程都只读快照。
+            // 若在钩子线程或 UI 线程上刷新（几十次跨进程 SendMessage），一旦耗时
+            // 超过 LowLevelHooksTimeout，Windows 会静默摘除钩子
+            cacheTimer = new System.Threading.Timer(delegate
+            {
+                if (Interlocked.CompareExchange(ref refreshing, 1, 0) != 0)
+                    return;
+                try { RefreshIconCache(); }
+                finally { Interlocked.Exchange(ref refreshing, 0); }
+            }, null, 500, 2000);
         }
 
         public static void Uninstall()
         {
+            if (cacheTimer != null)
+            {
+                cacheTimer.Dispose();
+                cacheTimer = null;
+            }
             if (hookHandle != IntPtr.Zero)
                 UnhookWindowsHookEx(hookHandle);
             hookHandle = IntPtr.Zero;
@@ -191,6 +219,7 @@ namespace NoFences.Win32
                         lastDownTime = DateTime.Now;
                         lastDownPoint = pt;
                         lastDownBlank = blank;
+                        dragButtonHeld = true;
 
                         if (doubleClick && AppSettings.Instance.QuickHideOnDesktopDoubleClick)
                         {
@@ -208,7 +237,7 @@ namespace NoFences.Win32
                         return false;
                     }
                 case WM_MOUSEMOVE:
-                    if (dragSelecting && LeftButtonPressed())
+                    if (dragSelecting && dragButtonHeld)
                     {
                         EraseRubberBand();
                         dragCurrent = pt;
@@ -218,6 +247,7 @@ namespace NoFences.Win32
                     dragSelecting = false;
                     return false;
                 case WM_LBUTTONUP:
+                    dragButtonHeld = false;
                     if (dragSelecting)
                     {
                         EraseRubberBand();
@@ -247,7 +277,8 @@ namespace NoFences.Win32
                 PostMessage(uiWindowHandle, HotkeyWindow.WM_APP_COMMAND, (IntPtr)command, IntPtr.Zero);
         }
 
-        // 判定该点是否为桌面空白处（落在桌面窗口类且未命中任何图标）
+        // 判定该点是否为桌面空白处（落在桌面窗口类且未命中任何图标）。
+        // 只读缓存快照，不做任何跨进程通信。
         private static bool IsBlankDesktopPoint(Point pt)
         {
             var nativePoint = new POINT { x = pt.X, y = pt.Y };
@@ -256,10 +287,20 @@ namespace NoFences.Win32
                 className != "SHELLDLL_DefView" && className != "SysListView32")
                 return false;
 
-            IntPtr listView = FindDesktopListView();
-            if (listView == IntPtr.Zero)
-                return className == "Progman" || className == "WorkerW";   // 找不到图标列表时退化为仅限壁纸窗口
-            return HitTestDesktopIcon(listView, pt) < 0;
+            var snap = cacheSnapshot;
+            if (!snap.Valid)
+                return true;   // 缓存尚未就绪（启动头两秒）：按空白处理
+
+            // 物理坐标 → 列表自身坐标空间（DPI 虚拟化时按比例缩小）
+            int clientX = (int)Math.Round((pt.X - snap.ListViewLeft) / snap.ScaleX);
+            int clientY = (int)Math.Round((pt.Y - snap.ListViewTop) / snap.ScaleY);
+
+            foreach (var rect in snap.Rects)
+            {
+                if (clientX >= rect.Left && clientX < rect.Right && clientY >= rect.Top && clientY < rect.Bottom)
+                    return false;   // 命中某个图标的矩形
+            }
+            return true;
         }
 
         // 桌面图标列表：Progman/WorkerW -> SHELLDLL_DefView -> SysListView32
@@ -296,51 +337,95 @@ namespace NoFences.Win32
             return FindWindowEx(defView, IntPtr.Zero, "SysListView32", null);
         }
 
-        // 跨进程命中测试：返回命中的图标索引，-1 表示空白处
-        private static int HitTestDesktopIcon(IntPtr listView, Point pt)
+        // ---------- 桌面图标矩形缓存 ----------
+        // 新版 Windows（24H2+）的桌面列表不再响应跨进程 LVM_HITTEST（返回值恒为我们写入
+        // 的默认 0），改用 LVM_GETITEMRECT 枚举图标矩形缓存，命中测试改查缓存。
+        // 列表窗口自身为 DPI 虚拟化（本机 2560 空间），坐标换算按窗口矩形与物理屏比例进行。
+
+        private const int LVM_GETITEMCOUNT = 0x1004;
+        private const int LVM_GETITEMRECT = 0x100E;
+
+        // 图标矩形缓存快照：钩子回调只读此快照（引用原子替换），绝不跨进程通信，
+        // 避免低级钩子回调超时被系统静默摘除；刷新由 UI 线程定时器负责
+        private class IconCacheSnapshot
         {
+            public bool Valid;
+            public List<Rectangle> Rects = new List<Rectangle>();
+            public double ListViewLeft, ListViewTop, ScaleX = 1.0, ScaleY = 1.0;
+        }
+
+        private static IconCacheSnapshot cacheSnapshot = new IconCacheSnapshot();
+        private static System.Threading.Timer cacheTimer;
+        private static int refreshing;
+
+        private static void RefreshIconCache()
+        {
+            var snapshot = new IconCacheSnapshot();
+            IntPtr listView = FindDesktopListView();
+            if (listView == IntPtr.Zero)
+            {
+                cacheSnapshot = snapshot;
+                return;
+            }
+
+            RECT lvRect;
+            if (!GetWindowRect(listView, out lvRect))
+            {
+                cacheSnapshot = snapshot;
+                return;
+            }
+            var monitor = SystemInformation.PrimaryMonitorSize;
+            if (lvRect.right <= lvRect.left || lvRect.bottom <= lvRect.top || monitor.Width <= 0 || monitor.Height <= 0)
+            {
+                cacheSnapshot = snapshot;
+                return;
+            }
+            // 列表自身坐标空间 → 物理屏幕的缩放比（DPI 虚拟化时为 2/3 这类比例）
+            snapshot.ListViewLeft = lvRect.left;
+            snapshot.ListViewTop = lvRect.top;
+            snapshot.ScaleX = monitor.Width / (double)(lvRect.right - lvRect.left);
+            snapshot.ScaleY = monitor.Height / (double)(lvRect.bottom - lvRect.top);
+
+            int count = (int)SendMessage(listView, LVM_GETITEMCOUNT, IntPtr.Zero, IntPtr.Zero);
+            if (count < 0)
+                count = 0;
+
             uint processId;
             GetWindowThreadProcessId(listView, out processId);
             IntPtr process = OpenProcess(PROCESS_VM_OPERATION | PROCESS_VM_READ | PROCESS_VM_WRITE, false, processId);
             if (process == IntPtr.Zero)
-                return 0;   // 打不开进程时保守处理：视为命中图标，避免误建围栏
-
-            IntPtr remote = VirtualAllocEx(process, IntPtr.Zero, (uint)Marshal.SizeOf(typeof(LVHITTESTINFO)), MEM_COMMIT_RESERVE, PAGE_READWRITE);
-            if (remote == IntPtr.Zero)
             {
-                CloseHandle(process);
-                return 0;
+                cacheSnapshot = snapshot;
+                return;
             }
 
-            try
+            var rects = new List<Rectangle>(count);
+            IntPtr remote = VirtualAllocEx(process, IntPtr.Zero, (uint)Marshal.SizeOf(typeof(RECT)), MEM_COMMIT_RESERVE, PAGE_READWRITE);
+            if (remote != IntPtr.Zero)
             {
-                var info = new LVHITTESTINFO();
-                Point client = ScreenToClientLocal(listView, pt);
-                info.pt.x = client.X;
-                info.pt.y = client.Y;
-
-                IntPtr localBuffer = Marshal.AllocHGlobal(Marshal.SizeOf(typeof(LVHITTESTINFO)));
+                IntPtr local = Marshal.AllocHGlobal(Marshal.SizeOf(typeof(RECT)));
                 try
                 {
-                    Marshal.StructureToPtr(info, localBuffer, false);
-                    uint written;
-                    WriteProcessMemory(process, remote, localBuffer, (uint)Marshal.SizeOf(typeof(LVHITTESTINFO)), out written);
-                    SendMessage(listView, LVM_HITTEST, IntPtr.Zero, remote);
-                    uint read;
-                    ReadProcessMemory(process, remote, localBuffer, (uint)Marshal.SizeOf(typeof(LVHITTESTINFO)), out read);
-                    var result = (LVHITTESTINFO)Marshal.PtrToStructure(localBuffer, typeof(LVHITTESTINFO));
-                    return result.iItem;
+                    for (int i = 0; i < count; i++)
+                    {
+                        SendMessage(listView, LVM_GETITEMRECT, (IntPtr)i, remote);
+                        uint read;
+                        if (!ReadProcessMemory(process, remote, local, (uint)Marshal.SizeOf(typeof(RECT)), out read))
+                            break;
+                        var rect = (RECT)Marshal.PtrToStructure(local, typeof(RECT));
+                        rects.Add(new Rectangle(rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top));
+                    }
                 }
                 finally
                 {
-                    Marshal.FreeHGlobal(localBuffer);
+                    Marshal.FreeHGlobal(local);
+                    VirtualFreeEx(process, remote, 0, MEM_RELEASE);
                 }
             }
-            finally
-            {
-                VirtualFreeEx(process, remote, 0, MEM_RELEASE);
-                CloseHandle(process);
-            }
+            CloseHandle(process);
+            snapshot.Rects = rects;
+            snapshot.Valid = true;
+            cacheSnapshot = snapshot;   // 原子替换，钩子线程下次读取即见新缓存
         }
 
         private static Point ScreenToClientLocal(IntPtr hWnd, Point pt)
@@ -349,6 +434,9 @@ namespace NoFences.Win32
             ScreenToClient(hWnd, ref p);
             return new Point(p.x, p.y);
         }
+
+        [DllImport("user32.dll")]
+        private static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
 
         private static string GetClassName(IntPtr hWnd)
         {
@@ -365,11 +453,10 @@ namespace NoFences.Win32
         private static void DrawRubberBand()
         {
             Rectangle rect = Normalize(dragOrigin, dragCurrent);
-            RECT native = ToRect(rect);
             IntPtr dc = GetDC(IntPtr.Zero);
             try
             {
-                DrawFocusRect(dc, ref native);
+                DrawInvertedBorder(dc, rect);
             }
             finally
             {
@@ -378,16 +465,26 @@ namespace NoFences.Win32
             rubberBand = rect;
         }
 
+        // 用 PatBlt 反色绘制 2px 边框；再次绘制同一边框即擦除
+        private static void DrawInvertedBorder(IntPtr dc, Rectangle rect)
+        {
+            const uint DSTINVERT = 0x005A09A9;
+            const int thickness = 2;
+            PatBlt(dc, rect.Left, rect.Top, rect.Width, thickness, DSTINVERT);
+            PatBlt(dc, rect.Left, rect.Bottom - thickness, rect.Width, thickness, DSTINVERT);
+            PatBlt(dc, rect.Left, rect.Top + thickness, thickness, rect.Height - thickness * 2, DSTINVERT);
+            PatBlt(dc, rect.Right - thickness, rect.Top + thickness, thickness, rect.Height - thickness * 2, DSTINVERT);
+        }
+
         private static void EraseRubberBand()
         {
             if (rubberBand.HasValue)
             {
                 Rectangle rect = rubberBand.Value;
-                RECT native = ToRect(rect);
                 IntPtr dc = GetDC(IntPtr.Zero);
                 try
                 {
-                    DrawFocusRect(dc, ref native);   // XOR 绘制第二次即擦除
+                    DrawInvertedBorder(dc, rect);   // 反色绘制第二次即擦除
                 }
                 finally
                 {
