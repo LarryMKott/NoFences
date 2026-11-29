@@ -35,6 +35,11 @@ namespace NoFences
 
         private string selectedItem;
         private string hoveringItem;
+
+        // 条目拖出（OLE 拖放）状态
+        private Point dragStartPoint;
+        private string dragItemPath;
+        private bool dragStarted;
         private bool shouldUpdateSelection;
         private bool shouldRunDoubleClick;
         private bool hasSelectionUpdated;
@@ -117,6 +122,7 @@ namespace NoFences
             BuildLanguageMenu();
 
             this.MouseWheel += FenceWindow_MouseWheel;
+            this.MouseDown += FenceWindow_MouseDown;
             thumbnailProvider.IconThumbnailLoaded += ThumbnailProvider_IconThumbnailLoaded;
 
             ReloadFonts();
@@ -256,6 +262,11 @@ namespace NoFences
             if (dropped == null)
                 return;
 
+            // 拖回原围栏时忽略（条目无变化）
+            string sourceId = e.Data.GetDataPresent("NoFencesItemId") ? (string)e.Data.GetData("NoFencesItemId") : null;
+            if (sourceId == fenceInfo.Id.ToString())
+                return;
+
             if (IsPortal)
             {
                 // 拖入门户 = 移动/复制到门户目录（同卷移动、跨卷复制）
@@ -284,8 +295,49 @@ namespace NoFences
             Refresh();
         }
 
+        private void FenceWindow_MouseDown(object sender, MouseEventArgs e)
+        {
+            dragStarted = false;
+            if (e.Button == MouseButtons.Left && hoveringItem != null && !lockedToolStripMenuItem.Checked)
+            {
+                dragStartPoint = e.Location;
+                dragItemPath = hoveringItem;
+            }
+            else
+            {
+                dragItemPath = null;
+            }
+        }
+
         private void FenceWindow_MouseMove(object sender, MouseEventArgs e)
         {
+            // 按住条目移动超过系统拖拽阈值时启动 OLE 拖放
+            if (e.Button == MouseButtons.Left && dragItemPath != null && !dragStarted &&
+                (Math.Abs(e.X - dragStartPoint.X) > SystemInformation.DragSize.Width ||
+                 Math.Abs(e.Y - dragStartPoint.Y) > SystemInformation.DragSize.Height))
+            {
+                dragStarted = true;
+                StartItemDrag();
+            }
+            Refresh();
+        }
+
+        // 以 OLE 拖放把条目拖出：目标可以是桌面/资源管理器（真实文件操作）或其它围栏
+        private void StartItemDrag()
+        {
+            string path = dragItemPath;
+            var data = new DataObject();
+            data.SetData(DataFormats.FileDrop, new[] { path });
+            data.SetData("NoFencesItemId", fenceInfo.Id.ToString());
+            DragDropEffects effect = DoDragDrop(data, DragDropEffects.All);
+
+            // 目标接受为“移动”且源是普通围栏时，从源围栏移除条目；
+            // 门户围栏的内容由目录决定，交给监视器与目录语义处理
+            if ((effect & DragDropEffects.Move) != 0 && !IsPortal)
+            {
+                fenceInfo.Files.Remove(path);
+                Save();
+            }
             Refresh();
         }
 
