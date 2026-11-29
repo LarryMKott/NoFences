@@ -153,4 +153,22 @@
   <data name="RestoreFailed" xml:space="preserve">
     <value>恢复失败：备份文件无效</value>
   </data>
+  <data name="TabMenu" xml:space="preserve">
+    <value>标签页</value>
+  </data>
+  <data name="TabNew" xml:space="preserve">
+    <value>新建标签页</value>
+  </data>
+  <data name="TabRename" xml:space="preserve">
+    <value>重命名标签页</value>
+  </data>
+  <data name="TabDelete" xml:space="preserve">
+    <value>删除标签页</value>
+  </data>
+  <data name="TabDeleteConfirm" xml:space="preserve">
+    <value>确定删除该标签页吗？</value>
+  </data>
+  <data name="TabDefaultName" xml:space="preserve">
+    <value>标签页</value>
+  </data>
 </root>

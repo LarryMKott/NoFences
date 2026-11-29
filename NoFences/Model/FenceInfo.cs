@@ -54,6 +54,21 @@ namespace NoFences.Model
         /// <summary>图标逻辑尺寸（DPI 缩放前像素，默认 32）。</summary>
         public int IconSizeLogical { get; set; } = 32;
 
+        /// <summary>标签页分组；至少含一个标签页（EnsureTabs 保证）。</summary>
+        public List<FenceTabInfo> Tabs { get; set; } = new List<FenceTabInfo>();
+
+        /// <summary>当前激活的标签页索引。</summary>
+        public int ActiveTabIndex { get; set; }
+
+        // 兼容旧配置：无标签页时把既有条目迁移为第一个标签页（与 Files 同引用，保持互相镜像）
+        public void EnsureTabs()
+        {
+            if (Tabs.Count == 0)
+                Tabs.Add(new FenceTabInfo { Files = Files });
+            if (ActiveTabIndex < 0 || ActiveTabIndex >= Tabs.Count)
+                ActiveTabIndex = 0;
+        }
+
         public List<string> Files { get; set; } = new List<string>();
 
         public FenceInfo()

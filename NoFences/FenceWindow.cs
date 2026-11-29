@@ -27,6 +27,9 @@ namespace NoFences
         private int iconSize;
         private int scrollbarWidth;
         private int iconLogicalSize = 32;
+        private int tabBarHeight;
+        private float dpiScale = 1f;
+        private readonly List<Rectangle> tabRects = new List<Rectangle>();
         private const float shadowDist = 1.5f;
 
         private readonly FenceInfo fenceInfo;
@@ -69,6 +72,22 @@ namespace NoFences
             get { return !string.IsNullOrEmpty(fenceInfo.PortalPath); }
         }
 
+        private FenceTabInfo ActiveTab
+        {
+            get { return fenceInfo.Tabs[fenceInfo.ActiveTabIndex]; }
+        }
+
+        private bool HasMultipleTabs
+        {
+            get { return fenceInfo.Tabs.Count > 1; }
+        }
+
+        // 条目区的纵向偏移：多标签时包含标签条高度
+        private int EntriesTopOffset
+        {
+            get { return HasMultipleTabs ? tabBarHeight : 0; }
+        }
+
         private void ReloadFonts()
         {
             var family = new FontFamily("Segoe UI");
@@ -79,15 +98,16 @@ namespace NoFences
         // 布局度量（设备像素），随显示器 DPI 缩放
         private void InitScale()
         {
-            float scale = DeviceDpi / 96f;
-            titleOffset = ScalePixels(3, scale);
-            itemWidth = ScalePixels(75, scale);
-            textHeight = ScalePixels(35, scale);
-            itemPadding = ScalePixels(15, scale);
-            iconSize = ScalePixels(iconLogicalSize, scale);
+            dpiScale = DeviceDpi / 96f;
+            titleOffset = ScalePixels(3, dpiScale);
+            itemWidth = ScalePixels(75, dpiScale);
+            textHeight = ScalePixels(35, dpiScale);
+            itemPadding = ScalePixels(15, dpiScale);
+            iconSize = ScalePixels(iconLogicalSize, dpiScale);
             itemHeight = iconSize + itemPadding + textHeight;
-            edgeZone = ScalePixels(10, scale);
-            scrollbarWidth = ScalePixels(5, scale);
+            edgeZone = ScalePixels(10, dpiScale);
+            scrollbarWidth = ScalePixels(5, dpiScale);
+            tabBarHeight = ScalePixels(26, dpiScale);
         }
 
         private static int ScalePixels(int logical, float scale)
@@ -120,6 +140,7 @@ namespace NoFences
             BuildSortMenu();
             BuildAppearanceMenu();
             BuildPortalMenu();
+            BuildTabMenu();
             BuildLanguageMenu();
 
             this.MouseWheel += FenceWindow_MouseWheel;
@@ -132,6 +153,7 @@ namespace NoFences
 
 
             this.fenceInfo = fenceInfo;
+            fenceInfo.EnsureTabs();
             Text = fenceInfo.Name;
             Location = new Point(fenceInfo.PosX, fenceInfo.PosY);
 
@@ -235,7 +257,7 @@ namespace NoFences
 
         private void deleteItemToolStripMenuItem_Click(object sender, EventArgs e)
         {
-            fenceInfo.Files.Remove(hoveringItem);
+            ActiveTab.Files.Remove(hoveringItem);
             hoveringItem = null;
             Save();
             Refresh();
@@ -245,7 +267,9 @@ namespace NoFences
         {
             // 门户条目是实时目录内容，“删除项目”不适用
             deleteItemToolStripMenuItem.Visible = hoveringItem != null && !IsPortal;
-            portalConvertItem.Visible = !IsPortal;
+            // 门户与标签页互斥
+            tabMenuItem.Visible = !IsPortal;
+            portalConvertItem.Visible = !IsPortal && fenceInfo.Tabs.Count <= 1;
             portalChangeItem.Visible = IsPortal;
             portalRemoveItem.Visible = IsPortal;
             portalUpItem.Visible = IsPortal && Directory.GetParent(fenceInfo.PortalPath) != null;
@@ -268,6 +292,18 @@ namespace NoFences
             if (sourceId == fenceInfo.Id.ToString())
                 return;
 
+            var dropPoint = PointToClient(new Point(e.X, e.Y));
+
+            // 命中标签条 = 拖入指定标签页
+            FenceTabInfo targetTab = null;
+            if (HasMultipleTabs)
+            {
+                int tab = HitTestTab(dropPoint);
+                if (tab >= 0)
+                    targetTab = fenceInfo.Tabs[tab];
+            }
+            var files = targetTab != null ? targetTab.Files : ActiveTab.Files;
+
             if (IsPortal)
             {
                 // 拖入门户 = 移动/复制到门户目录（同卷移动、跨卷复制）
@@ -278,8 +314,8 @@ namespace NoFences
             }
 
             foreach (var file in dropped)
-                if (!fenceInfo.Files.Contains(file) && ItemExists(file))
-                    fenceInfo.Files.Add(file);
+                if (!files.Contains(file) && ItemExists(file))
+                    files.Add(file);
             Save();
             Refresh();
         }
@@ -444,20 +480,26 @@ namespace NoFences
             e.Graphics.DrawString(Text, titleFont, new SolidBrush(titleColor), new PointF(Width / 2, titleOffset), new StringFormat { Alignment = StringAlignment.Center });
             e.Graphics.FillRectangle(new SolidBrush(Color.FromArgb(50, Color.Black)), new RectangleF(0, 0, Width, titleHeight));
 
+            // 标签条（多标签时显示在标题栏下方）
+            tabRects.Clear();
+            int entriesTop = titleHeight + EntriesTopOffset;
+            if (HasMultipleTabs)
+                DrawTabStrip(e.Graphics);
+
             // 条目（隐私模式以占位块遮罩内容）
             var x = itemPadding;
             var y = itemPadding;
             scrollHeight = 0;
-            e.Graphics.Clip = new Region(new Rectangle(0, titleHeight, Width, Height - titleHeight));
+            e.Graphics.Clip = new Region(new Rectangle(0, entriesTop, Width, Height - entriesTop));
             if (Program.PrivacyMasked)
             {
-                DrawPrivacyPlaceholders(e.Graphics);
+                DrawPrivacyPlaceholders(e.Graphics, entriesTop);
             }
             else
             {
                 foreach (var entry in GetDisplayEntries())
                 {
-                    RenderEntry(e.Graphics, entry, x, y + titleHeight - scrollOffset);
+                    RenderEntry(e.Graphics, entry, x, y + entriesTop - scrollOffset);
 
                     var itemBottom = y + itemHeight;
                     if (itemBottom > scrollHeight)
@@ -473,9 +515,9 @@ namespace NoFences
             }
 
             if (IsPortal && portalUnavailable)
-                e.Graphics.DrawString(Resources.PortalUnavailable, iconFont, Brushes.White, new PointF(Width / 2, titleHeight + itemPadding), new StringFormat { Alignment = StringAlignment.Center });
+                e.Graphics.DrawString(Resources.PortalUnavailable, iconFont, Brushes.White, new PointF(Width / 2, entriesTop + itemPadding), new StringFormat { Alignment = StringAlignment.Center });
 
-            scrollHeight -= (ClientRectangle.Height - titleHeight);
+            scrollHeight -= (ClientRectangle.Height - entriesTop);
 
             // Scroll bars
             if (scrollHeight > 0)
@@ -655,7 +697,7 @@ namespace NoFences
         private List<FenceEntry> LoadFenceEntries()
         {
             var entries = new List<FenceEntry>();
-            foreach (var file in fenceInfo.Files)
+            foreach (var file in ActiveTab.Files)
             {
                 var entry = FenceEntry.FromPath(file);
                 if (entry != null)
@@ -988,6 +1030,95 @@ namespace NoFences
 
         #endregion
 
+        #region 标签页
+
+        private ToolStripMenuItem tabMenuItem;
+        private ToolStripMenuItem tabNewItem;
+        private ToolStripMenuItem tabRenameItem;
+        private ToolStripMenuItem tabDeleteItem;
+
+        private void BuildTabMenu()
+        {
+            tabMenuItem = new ToolStripMenuItem(Resources.TabMenu);
+
+            tabNewItem = new ToolStripMenuItem(Resources.TabNew);
+            tabNewItem.Click += delegate
+            {
+                fenceInfo.Tabs.Add(new FenceTabInfo { Name = Resources.TabDefaultName + " " + (fenceInfo.Tabs.Count + 1) });
+                fenceInfo.ActiveTabIndex = fenceInfo.Tabs.Count - 1;
+                scrollOffset = 0;
+                Save();
+                Refresh();
+            };
+
+            tabRenameItem = new ToolStripMenuItem(Resources.TabRename);
+            tabRenameItem.Click += delegate
+            {
+                var dialog = new EditDialog(ActiveTab.Name);
+                if (dialog.ShowDialog(this) == DialogResult.OK)
+                {
+                    ActiveTab.Name = dialog.NewName;
+                    Save();
+                    Refresh();
+                }
+            };
+
+            tabDeleteItem = new ToolStripMenuItem(Resources.TabDelete);
+            tabDeleteItem.Click += delegate
+            {
+                if (fenceInfo.Tabs.Count <= 1)
+                    return;
+                if (MessageBox.Show(this, Resources.TabDeleteConfirm, Resources.TabMenu, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                    return;
+                fenceInfo.Tabs.RemoveAt(fenceInfo.ActiveTabIndex);
+                fenceInfo.ActiveTabIndex = 0;
+                scrollOffset = 0;
+                Save();
+                Refresh();
+            };
+
+            tabMenuItem.DropDownItems.AddRange(new ToolStripItem[] { tabNewItem, tabRenameItem, tabDeleteItem });
+            InsertBeforeSeparator(tabMenuItem);
+        }
+
+        // 绘制标签条并缓存各标签的命中区域
+        private void DrawTabStrip(Graphics g)
+        {
+            int tabs = fenceInfo.Tabs.Count;
+            int tabWidth = Math.Min(ScalePixels(110, dpiScale), Math.Max(40, (Width - 2 * itemPadding) / tabs));
+            int x = itemPadding;
+            int y = titleHeight + 2;
+            int height = tabBarHeight - 4;
+            Color textColor = EntryTextColor();
+            for (int i = 0; i < tabs; i++)
+            {
+                var rect = new Rectangle(x, y, tabWidth, height);
+                bool active = i == fenceInfo.ActiveTabIndex;
+                using (GraphicsPath path = RoundedRect(rect, 4))
+                using (SolidBrush brush = new SolidBrush(active ? Color.FromArgb(70, Color.White) : Color.FromArgb(30, Color.White)))
+                    g.FillPath(brush, path);
+
+                string label = fenceInfo.Tabs[i].Name;
+                if (string.IsNullOrEmpty(label))
+                    label = Text;
+                var format = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter };
+                g.DrawString(label, iconFont, new SolidBrush(active ? textColor : Color.FromArgb(150, textColor)), rect, format);
+
+                tabRects.Add(rect);
+                x += tabWidth + ScalePixels(4, dpiScale);
+            }
+        }
+
+        private int HitTestTab(Point location)
+        {
+            for (int i = 0; i < tabRects.Count; i++)
+                if (tabRects[i].Contains(location))
+                    return i;
+            return -1;
+        }
+
+        #endregion
+
         #region 语言菜单
 
         private ToolStripMenuItem languageToolStripMenuItem;
@@ -1105,6 +1236,20 @@ namespace NoFences
 
         private void FenceWindow_MouseClick(object sender, MouseEventArgs e)
         {
+            // 左键点击标签条切换标签页
+            if (e.Button == MouseButtons.Left && HasMultipleTabs)
+            {
+                int tab = HitTestTab(e.Location);
+                if (tab >= 0 && tab != fenceInfo.ActiveTabIndex)
+                {
+                    fenceInfo.ActiveTabIndex = tab;
+                    scrollOffset = 0;
+                    Save();
+                    Refresh();
+                    return;
+                }
+            }
+
             if (e.Button != MouseButtons.Right)
                 return;
 
@@ -1139,10 +1284,10 @@ namespace NoFences
         }
 
         // 隐私模式：用低对比圆角占位块替代真实条目
-        private void DrawPrivacyPlaceholders(Graphics g)
+        private void DrawPrivacyPlaceholders(Graphics g, int entriesTop)
         {
             int rowHeight = itemHeight + itemPadding;
-            int rows = Math.Max(1, (Height - titleHeight) / rowHeight);
+            int rows = Math.Max(1, (Height - entriesTop) / rowHeight);
             int columns = Math.Max(1, Width / (itemWidth + itemPadding));
             int index = 0;
             for (int row = 0; row < rows; row++)
@@ -1150,7 +1295,7 @@ namespace NoFences
                 for (int col = 0; col < columns; col++)
                 {
                     int width = itemWidth - (index % 3) * (itemWidth / 6);   // 交错宽度模拟条目排布
-                    var rect = new Rectangle(itemPadding + col * (itemWidth + itemPadding), titleHeight + itemPadding + row * rowHeight, width, iconSize + textHeight / 2);
+                    var rect = new Rectangle(itemPadding + col * (itemWidth + itemPadding), entriesTop + itemPadding + row * rowHeight, width, iconSize + textHeight / 2);
                     using (GraphicsPath path = RoundedRect(rect, 4))
                     using (SolidBrush brush = new SolidBrush(Color.FromArgb(28, Color.White)))
                         g.FillPath(brush, path);

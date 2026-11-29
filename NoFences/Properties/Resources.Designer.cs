@@ -482,5 +482,59 @@ namespace NoFences.Properties {
                 return ResourceManager.GetString("RestoreFailed", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Tabs.
+        /// </summary>
+        internal static string TabMenu {
+            get {
+                return ResourceManager.GetString("TabMenu", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to New tab.
+        /// </summary>
+        internal static string TabNew {
+            get {
+                return ResourceManager.GetString("TabNew", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Rename tab.
+        /// </summary>
+        internal static string TabRename {
+            get {
+                return ResourceManager.GetString("TabRename", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Delete tab.
+        /// </summary>
+        internal static string TabDelete {
+            get {
+                return ResourceManager.GetString("TabDelete", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Really delete this tab?.
+        /// </summary>
+        internal static string TabDeleteConfirm {
+            get {
+                return ResourceManager.GetString("TabDeleteConfirm", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Tab.
+        /// </summary>
+        internal static string TabDefaultName {
+            get {
+                return ResourceManager.GetString("TabDefaultName", resourceCulture);
+            }
+        }
     }
 }

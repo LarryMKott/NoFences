@@ -255,4 +255,22 @@
   <data name="RestoreFailed" xml:space="preserve">
     <value>Restore failed: invalid backup file</value>
   </data>
+  <data name="TabMenu" xml:space="preserve">
+    <value>Tabs</value>
+  </data>
+  <data name="TabNew" xml:space="preserve">
+    <value>New tab</value>
+  </data>
+  <data name="TabRename" xml:space="preserve">
+    <value>Rename tab</value>
+  </data>
+  <data name="TabDelete" xml:space="preserve">
+    <value>Delete tab</value>
+  </data>
+  <data name="TabDeleteConfirm" xml:space="preserve">
+    <value>Really delete this tab?</value>
+  </data>
+  <data name="TabDefaultName" xml:space="preserve">
+    <value>Tab</value>
+  </data>
 </root>
