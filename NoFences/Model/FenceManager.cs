@@ -15,9 +15,46 @@ namespace NoFences.Model
 
         public FenceManager()
         {
-            // 数据目录支持自定义（命令行 /datapath 或 exe 旁 NoFences.data.ini），见 AppSettings
-            basePath = AppSettings.DataDirectory;
-            EnsureDirectoryExists(basePath);
+            // 数据目录支持自定义（命令行 /datapath 或 exe 旁 NoFences.data.ini），见 AppSettings。
+            // 自定义位置不可用时（盘符不存在/无权限/网络未就绪）回退默认位置，
+            // 绝不能在构造器抛异常——静态构造器失败会缓存为 TypeInitializationException，
+            // 进程每次启动都死在 Main 之前（安装版启动不了的根因）
+            string requested = AppSettings.DataDirectory;
+            if (TryEnsureDirectoryExists(requested))
+            {
+                basePath = requested;
+            }
+            else
+            {
+                string fallback = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NoFences");
+                EnsureDirectoryExists(fallback);
+                basePath = fallback;
+                System.Windows.Forms.MessageBox.Show(
+                    "数据保存位置不可用，已回退到默认位置：" + Environment.NewLine + fallback +
+                    Environment.NewLine + Environment.NewLine + "原位置：" + requested,
+                    "NoFences", System.Windows.Forms.MessageBoxButtons.OK,
+                    System.Windows.Forms.MessageBoxIcon.Warning);
+            }
+        }
+
+        // 目录可创建/已存在时返回 true；失败返回 false 而不抛异常
+        private bool TryEnsureDirectoryExists(string dir)
+        {
+            try
+            {
+                EnsureDirectoryExists(dir);
+                // 再验证可写（CreateDirectory 对不可访问路径也可能抛不同异常）
+                string probe = Path.Combine(dir, "__write_probe__");
+                using (var fs = new FileStream(probe, FileMode.Create, FileAccess.Write))
+                    fs.WriteByte(0x20);
+                File.Delete(probe);
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
         }
 
         public void LoadFences()

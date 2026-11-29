@@ -141,6 +141,11 @@ namespace NoFences.Model
             try
             {
                 Directory.CreateDirectory(customPath);
+                // 可写性探测：不可写位置（不存在盘符/无权限）回退默认目录
+                string probe = Path.Combine(customPath, "__write_probe__");
+                using (var fs = new FileStream(probe, FileMode.Create, FileAccess.Write))
+                    fs.WriteByte(0x20);
+                File.Delete(probe);
                 string defaultDir = DefaultDataDirectory;
                 bool isCustom = !string.Equals(Path.GetFullPath(customPath), Path.GetFullPath(defaultDir), StringComparison.OrdinalIgnoreCase);
                 if (isCustom && Directory.Exists(defaultDir))
