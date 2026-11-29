@@ -192,4 +192,22 @@
   <data name="ResetAppearance" xml:space="preserve">
     <value>Reset appearance</value>
   </data>
+  <data name="PortalMenu" xml:space="preserve">
+    <value>Folder portal</value>
+  </data>
+  <data name="PortalConvert" xml:space="preserve">
+    <value>Convert to folder portal…</value>
+  </data>
+  <data name="PortalChange" xml:space="preserve">
+    <value>Change folder…</value>
+  </data>
+  <data name="PortalRemove" xml:space="preserve">
+    <value>Remove portal</value>
+  </data>
+  <data name="PortalUp" xml:space="preserve">
+    <value>Parent folder</value>
+  </data>
+  <data name="PortalUnavailable" xml:space="preserve">
+    <value>Folder unavailable</value>
+  </data>
 </root>

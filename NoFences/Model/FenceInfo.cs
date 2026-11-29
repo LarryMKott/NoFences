@@ -48,6 +48,9 @@ namespace NoFences.Model
         /// <summary>背景黑色不透明度（0-255，默认 100）。</summary>
         public int BackgroundOpacity { get; set; } = 100;
 
+        /// <summary>文件夹门户路径；为空表示普通围栏。</summary>
+        public string PortalPath { get; set; }
+
         public List<string> Files { get; set; } = new List<string>();
 
         public FenceInfo()

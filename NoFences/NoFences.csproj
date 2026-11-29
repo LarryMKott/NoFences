@@ -91,6 +91,7 @@
     <Compile Include="Win32\ModernMenuRenderer.cs" />
     <Compile Include="Win32\ShellMenuInterop.cs" />
     <Compile Include="Win32\ShellContextMenu.cs" />
+    <Compile Include="Win32\ShellFileOps.cs" />
     <Compile Include="Win32\WindowUtil.cs" />
     <EmbeddedResource Include="EditDialog.cs.resx">
       <DependentUpon>EditDialog.cs</DependentUpon>

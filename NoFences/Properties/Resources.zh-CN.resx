@@ -90,4 +90,22 @@
   <data name="ResetAppearance" xml:space="preserve">
     <value>恢复默认外观</value>
   </data>
+  <data name="PortalMenu" xml:space="preserve">
+    <value>文件夹门户</value>
+  </data>
+  <data name="PortalConvert" xml:space="preserve">
+    <value>转换为文件夹门户…</value>
+  </data>
+  <data name="PortalChange" xml:space="preserve">
+    <value>更换文件夹…</value>
+  </data>
+  <data name="PortalRemove" xml:space="preserve">
+    <value>取消门户</value>
+  </data>
+  <data name="PortalUp" xml:space="preserve">
+    <value>上级文件夹</value>
+  </data>
+  <data name="PortalUnavailable" xml:space="preserve">
+    <value>文件夹不可用</value>
+  </data>
 </root>

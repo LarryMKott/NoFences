@@ -293,5 +293,59 @@ namespace NoFences.Properties {
                 return ResourceManager.GetString("ResetAppearance", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Folder portal.
+        /// </summary>
+        internal static string PortalMenu {
+            get {
+                return ResourceManager.GetString("PortalMenu", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Convert to folder portal….
+        /// </summary>
+        internal static string PortalConvert {
+            get {
+                return ResourceManager.GetString("PortalConvert", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Change folder….
+        /// </summary>
+        internal static string PortalChange {
+            get {
+                return ResourceManager.GetString("PortalChange", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Remove portal.
+        /// </summary>
+        internal static string PortalRemove {
+            get {
+                return ResourceManager.GetString("PortalRemove", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Parent folder.
+        /// </summary>
+        internal static string PortalUp {
+            get {
+                return ResourceManager.GetString("PortalUp", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Folder unavailable.
+        /// </summary>
+        internal static string PortalUnavailable {
+            get {
+                return ResourceManager.GetString("PortalUnavailable", resourceCulture);
+            }
+        }
     }
 }

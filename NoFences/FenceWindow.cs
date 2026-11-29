@@ -51,6 +51,17 @@ namespace NoFences
 
         private readonly ThumbnailProvider thumbnailProvider = new ThumbnailProvider();
 
+        // 文件夹门户状态
+        private FileSystemWatcher portalWatcher;
+        private System.Windows.Forms.Timer portalRefreshTimer;
+        private List<FenceEntry> portalEntries = new List<FenceEntry>();
+        private bool portalUnavailable;
+
+        private bool IsPortal
+        {
+            get { return !string.IsNullOrEmpty(fenceInfo.PortalPath); }
+        }
+
         private void ReloadFonts()
         {
             var family = new FontFamily("Segoe UI");
@@ -100,6 +111,7 @@ namespace NoFences
             ModernMenuTheme.Apply(appContextMenu);
             BuildSortMenu();
             BuildAppearanceMenu();
+            BuildPortalMenu();
             BuildLanguageMenu();
 
             this.MouseWheel += FenceWindow_MouseWheel;
@@ -210,7 +222,12 @@ namespace NoFences
 
         private void contextMenuStrip1_Opening(object sender, System.ComponentModel.CancelEventArgs e)
         {
-            deleteItemToolStripMenuItem.Visible = hoveringItem != null;
+            // 门户条目是实时目录内容，“删除项目”不适用
+            deleteItemToolStripMenuItem.Visible = hoveringItem != null && !IsPortal;
+            portalConvertItem.Visible = !IsPortal;
+            portalChangeItem.Visible = IsPortal;
+            portalRemoveItem.Visible = IsPortal;
+            portalUpItem.Visible = IsPortal && Directory.GetParent(fenceInfo.PortalPath) != null;
         }
 
         private void FenceWindow_DragEnter(object sender, DragEventArgs e)
@@ -222,6 +239,18 @@ namespace NoFences
         private void FenceWindow_DragDrop(object sender, DragEventArgs e)
         {
             var dropped = (string[])e.Data.GetData(DataFormats.FileDrop);
+            if (dropped == null)
+                return;
+
+            if (IsPortal)
+            {
+                // 拖入门户 = 移动/复制到门户目录（同卷移动、跨卷复制）
+                foreach (var file in dropped)
+                    ShellFileOps.MoveOrCopy(file, fenceInfo.PortalPath);
+                RefreshPortalEntries();
+                return;
+            }
+
             foreach (var file in dropped)
                 if (!fenceInfo.Files.Contains(file) && ItemExists(file))
                     fenceInfo.Files.Add(file);
@@ -248,6 +277,9 @@ namespace NoFences
 
         private void FenceWindow_MouseEnter(object sender, EventArgs e)
         {
+            if (IsPortal)
+                RefreshPortalEntries();   // 进入围栏时补一次目录刷新（监视器失效时兜底）
+
             if (minifyToolStripMenuItem.Checked && isMinified)
             {
                 isMinified = false;
@@ -335,6 +367,9 @@ namespace NoFences
                 }
             }
 
+            if (IsPortal && portalUnavailable)
+                e.Graphics.DrawString(Resources.PortalUnavailable, iconFont, Brushes.White, new PointF(Width / 2, titleHeight + itemPadding), new StringFormat { Alignment = StringAlignment.Center });
+
             scrollHeight -= (ClientRectangle.Height - titleHeight);
 
             // Scroll bars
@@ -395,7 +430,10 @@ namespace NoFences
             if (mouseOver && shouldRunDoubleClick)
             {
                 shouldRunDoubleClick = false;
-                entry.Open();
+                if (IsPortal && entry.Type == EntryType.Folder)
+                    SetPortal(entry.Path);   // 门户内双击文件夹 = 进入该目录
+                else
+                    entry.Open();
             }
 
             if (selectedItem == entry.Path)
@@ -493,10 +531,11 @@ namespace NoFences
             parent.DropDownItems.Add(item);
         }
 
-        // 当前应显示的条目（普通围栏来自持久化列表，并按设置排序）
+        // 当前应显示的条目（普通围栏来自持久化列表，门户围栏来自实时目录枚举）
         private IEnumerable<FenceEntry> GetDisplayEntries()
         {
-            return SortEntries(LoadFenceEntries());
+            List<FenceEntry> entries = IsPortal ? portalEntries : LoadFenceEntries();
+            return SortEntries(entries);
         }
 
         private List<FenceEntry> LoadFenceEntries()
@@ -618,6 +657,191 @@ namespace NoFences
 
         #endregion
 
+        #region 文件夹门户
+
+        private ToolStripMenuItem portalConvertItem;
+        private ToolStripMenuItem portalChangeItem;
+        private ToolStripMenuItem portalRemoveItem;
+        private ToolStripMenuItem portalUpItem;
+
+        private void BuildPortalMenu()
+        {
+            var portalMenu = new ToolStripMenuItem(Resources.PortalMenu);
+
+            portalConvertItem = new ToolStripMenuItem(Resources.PortalConvert);
+            portalConvertItem.Click += delegate { PickPortalFolder(); };
+
+            portalChangeItem = new ToolStripMenuItem(Resources.PortalChange);
+            portalChangeItem.Click += delegate { PickPortalFolder(); };
+
+            portalRemoveItem = new ToolStripMenuItem(Resources.PortalRemove);
+            portalRemoveItem.Click += delegate { SetPortal(null); };
+
+            portalUpItem = new ToolStripMenuItem(Resources.PortalUp);
+            portalUpItem.Click += delegate
+            {
+                var parent = Directory.GetParent(fenceInfo.PortalPath);
+                if (parent != null)
+                    SetPortal(parent.FullName);
+            };
+
+            portalMenu.DropDownItems.AddRange(new ToolStripItem[]
+            {
+                portalConvertItem,
+                portalChangeItem,
+                portalRemoveItem,
+                new ToolStripSeparator(),
+                portalUpItem
+            });
+
+            InsertBeforeSeparator(portalMenu);
+        }
+
+        private void PickPortalFolder()
+        {
+            using (var dialog = new FolderBrowserDialog())
+            {
+                dialog.ShowNewFolderButton = false;
+                if (IsPortal)
+                    dialog.SelectedPath = fenceInfo.PortalPath;
+                if (dialog.ShowDialog(this) == DialogResult.OK)
+                    SetPortal(dialog.SelectedPath);
+            }
+        }
+
+        // 设置/切换/取消门户围栏
+        private void SetPortal(string path)
+        {
+            StopPortalWatcher();
+            portalUnavailable = false;
+            if (string.IsNullOrEmpty(path))
+            {
+                fenceInfo.PortalPath = null;
+                portalEntries = new List<FenceEntry>();
+            }
+            else
+            {
+                fenceInfo.PortalPath = path;
+                StartPortalWatcher(path);
+                RefreshPortalEntries();
+            }
+            Save();
+            Refresh();
+        }
+
+        private void RefreshPortalEntries()
+        {
+            try
+            {
+                var entries = new List<FenceEntry>();
+                foreach (var entryPath in Directory.GetFileSystemEntries(fenceInfo.PortalPath))
+                {
+                    var entry = FenceEntry.FromPath(entryPath);
+                    if (entry != null)
+                        entries.Add(entry);
+                }
+                portalEntries = entries;
+                portalUnavailable = false;
+            }
+            catch
+            {
+                // 目录不可用（被删除/无权限）时显示占位提示
+                portalEntries = new List<FenceEntry>();
+                portalUnavailable = true;
+            }
+            Invalidate();
+        }
+
+        private void StartPortalWatcher(string path)
+        {
+            EnsurePortalTimer();
+            try
+            {
+                var watcher = new FileSystemWatcher(path)
+                {
+                    NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite,
+                    IncludeSubdirectories = false
+                };
+                watcher.Created += delegate { SchedulePortalRefresh(); };
+                watcher.Deleted += delegate { SchedulePortalRefresh(); };
+                watcher.Renamed += delegate { SchedulePortalRefresh(); };
+                watcher.Changed += delegate { SchedulePortalRefresh(); };
+                watcher.Error += delegate
+                {
+                    // 监视器失效（目录被删除等）时停止并标记不可用
+                    try
+                    {
+                        if (IsDisposed || !IsHandleCreated)
+                            return;
+                        BeginInvoke(new Action(delegate
+                        {
+                            StopPortalWatcher();
+                            portalUnavailable = true;
+                            portalEntries = new List<FenceEntry>();
+                            Invalidate();
+                        }));
+                    }
+                    catch (ObjectDisposedException)
+                    {
+                    }
+                };
+                portalWatcher = watcher;
+                watcher.EnableRaisingEvents = true;
+            }
+            catch
+            {
+                // 个别目录（网络/云盘）不支持监视，依靠进入围栏时手动刷新兜底
+                portalWatcher = null;
+            }
+        }
+
+        private void EnsurePortalTimer()
+        {
+            if (portalRefreshTimer != null)
+                return;
+            portalRefreshTimer = new System.Windows.Forms.Timer { Interval = 300 };
+            portalRefreshTimer.Tick += delegate
+            {
+                portalRefreshTimer.Stop();
+                if (IsPortal)
+                    RefreshPortalEntries();
+            };
+        }
+
+        // 文件系统监视回调来自线程池线程，防抖后回到 UI 线程刷新
+        private void SchedulePortalRefresh()
+        {
+            try
+            {
+                if (IsDisposed || !IsHandleCreated)
+                    return;
+                if (InvokeRequired)
+                {
+                    BeginInvoke(new Action(SchedulePortalRefresh));
+                    return;
+                }
+                portalRefreshTimer.Stop();
+                portalRefreshTimer.Start();
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+        }
+
+        private void StopPortalWatcher()
+        {
+            if (portalWatcher != null)
+            {
+                portalWatcher.EnableRaisingEvents = false;
+                portalWatcher.Dispose();
+                portalWatcher = null;
+            }
+            if (portalRefreshTimer != null)
+                portalRefreshTimer.Stop();
+        }
+
+        #endregion
+
         #region 语言菜单
 
         private ToolStripMenuItem languageToolStripMenuItem;
@@ -676,6 +900,10 @@ namespace NoFences
             // 退出前冲刷节流中的位置/尺寸保存
             throttledMove.Flush();
             throttledResize.Flush();
+
+            StopPortalWatcher();
+            if (portalRefreshTimer != null)
+                portalRefreshTimer.Dispose();
 
             if (Application.OpenForms.Count == 0)
                 Application.Exit();
