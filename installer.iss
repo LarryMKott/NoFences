@@ -28,9 +28,12 @@ WizardStyle=modern
 PrivilegesRequired=lowest
 ArchitecturesInstallIn64BitMode=x64compatible
 
-; 中文向导界面：文件缺失时删除此行即可回退英文
 [Languages]
+Name: "english"; MessagesFile: "compiler:Default.isl"
+; 中文向导界面：CI 镜像的 Inno Setup 不一定自带该语言文件，存在才启用
+#if FileExists(AddBackslash(CompilerPath) + "Languages\ChineseSimplified.isl")
 Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
+#endif
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
