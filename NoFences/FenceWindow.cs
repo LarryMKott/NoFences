@@ -288,6 +288,8 @@ namespace NoFences
             if (dropped == null)
                 return;
 
+            var dropPoint = PointToClient(new Point(e.X, e.Y));
+
             // 拖回原围栏：执行条目重排（仅自定义顺序下有效）
             string sourceId = e.Data.GetDataPresent("NoFencesItemId") ? (string)e.Data.GetData("NoFencesItemId") : null;
             if (sourceId == fenceInfo.Id.ToString())
@@ -296,8 +298,6 @@ namespace NoFences
                 ReorderActiveTabItem(dragItemPath, dropPoint);
                 return;
             }
-
-            var dropPoint = PointToClient(new Point(e.X, e.Y));
 
             // 命中标签条 = 拖入指定标签页
             FenceTabInfo targetTab = null;
