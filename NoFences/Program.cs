@@ -141,6 +141,40 @@ namespace NoFences
             backdropMenu.DropDownItems.Add(blurItem);
             backdropMenu.DropDownItems.Add(micaItem);
 
+            var backupItem = new ToolStripMenuItem(Resources.BackupLayout);
+            backupItem.Click += delegate
+            {
+                using (var dialog = new SaveFileDialog { Filter = "Zip (*.zip)|*.zip", FileName = "NoFences-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".zip" })
+                    if (dialog.ShowDialog() == DialogResult.OK)
+                        LayoutBackup.Export(dialog.FileName);
+            };
+
+            var restoreItem = new ToolStripMenuItem(Resources.RestoreLayout);
+            restoreItem.Click += delegate
+            {
+                using (var dialog = new OpenFileDialog { Filter = "Zip (*.zip)|*.zip" })
+                {
+                    if (dialog.ShowDialog() != DialogResult.OK)
+                        return;
+                    bool restored = false;
+                    try
+                    {
+                        restored = LayoutBackup.Import(dialog.FileName);
+                    }
+                    catch
+                    {
+                        restored = false;
+                    }
+                    if (!restored)
+                    {
+                        MessageBox.Show(Resources.RestoreFailed, "NoFences", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        return;
+                    }
+                    if (MessageBox.Show(Resources.RestoreRestart, "NoFences", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+                        RestartApplication();
+                }
+            };
+
             trayAutoStartItem = new ToolStripMenuItem(Resources.TrayAutoStart) { CheckOnClick = true };
             trayAutoStartItem.Click += delegate { AutoStartUtil.SetEnabled(trayAutoStartItem.Checked); };
 
@@ -155,6 +189,9 @@ namespace NoFences
                 dragCreateItem,
                 privacyItem,
                 backdropMenu,
+                new ToolStripSeparator(),
+                backupItem,
+                restoreItem,
                 new ToolStripSeparator(),
                 trayAutoStartItem,
                 new ToolStripSeparator(),
@@ -183,6 +220,13 @@ namespace NoFences
                 if (e.Button == MouseButtons.Left)
                     ToggleAllFences();
             };
+        }
+
+        // 退出并重新启动应用（新实例会等待互斥体释放）
+        public static void RestartApplication()
+        {
+            System.Diagnostics.Process.Start(Application.ExecutablePath);
+            Application.Exit();
         }
 
         private static bool MicaEnabled()

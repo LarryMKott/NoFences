@@ -243,4 +243,16 @@
   <data name="BackdropMica" xml:space="preserve">
     <value>Mica</value>
   </data>
+  <data name="BackupLayout" xml:space="preserve">
+    <value>Backup layout…</value>
+  </data>
+  <data name="RestoreLayout" xml:space="preserve">
+    <value>Restore layout…</value>
+  </data>
+  <data name="RestoreRestart" xml:space="preserve">
+    <value>Layout restored. Restart NoFences to apply?</value>
+  </data>
+  <data name="RestoreFailed" xml:space="preserve">
+    <value>Restore failed: invalid backup file</value>
+  </data>
 </root>

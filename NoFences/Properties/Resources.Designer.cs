@@ -446,5 +446,41 @@ namespace NoFences.Properties {
                 return ResourceManager.GetString("BackdropMica", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Backup layout….
+        /// </summary>
+        internal static string BackupLayout {
+            get {
+                return ResourceManager.GetString("BackupLayout", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Restore layout….
+        /// </summary>
+        internal static string RestoreLayout {
+            get {
+                return ResourceManager.GetString("RestoreLayout", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Layout restored. Restart NoFences to apply?.
+        /// </summary>
+        internal static string RestoreRestart {
+            get {
+                return ResourceManager.GetString("RestoreRestart", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Restore failed: invalid backup file.
+        /// </summary>
+        internal static string RestoreFailed {
+            get {
+                return ResourceManager.GetString("RestoreFailed", resourceCulture);
+            }
+        }
     }
 }

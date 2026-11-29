@@ -43,6 +43,12 @@ namespace NoFences.Model
             }
         }
 
+        /// <summary>应用数据目录（围栏元数据与设置所在目录）。</summary>
+        public static string DataDirectory
+        {
+            get { return Path.GetDirectoryName(SettingsPath); }
+        }
+
         public static void Load()
         {
             try

@@ -141,4 +141,16 @@
   <data name="BackdropMica" xml:space="preserve">
     <value>Mica</value>
   </data>
+  <data name="BackupLayout" xml:space="preserve">
+    <value>备份布局…</value>
+  </data>
+  <data name="RestoreLayout" xml:space="preserve">
+    <value>恢复布局…</value>
+  </data>
+  <data name="RestoreRestart" xml:space="preserve">
+    <value>布局已恢复，需要重启 NoFences 应用，是否立即重启？</value>
+  </data>
+  <data name="RestoreFailed" xml:space="preserve">
+    <value>恢复失败：备份文件无效</value>
+  </data>
 </root>

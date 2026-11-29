@@ -1035,8 +1035,7 @@ namespace NoFences
             AppSettings.Instance.Language = language;
             AppSettings.Instance.Save();
 
-            Process.Start(Application.ExecutablePath);
-            Application.Exit();
+            Program.RestartApplication();
         }
 
         #endregion
