@@ -26,6 +26,9 @@ namespace NoFences.Model
         /// <summary>双击桌面空白处切换围栏显示。</summary>
         public bool QuickHideOnDesktopDoubleClick { get; set; } = true;
 
+        /// <summary>桌面双击检测间隔（毫秒）；0 表示跟随系统双击时间。</summary>
+        public int QuickHideDoubleClickIntervalMs { get; set; } = 300;
+
         /// <summary>桌面空白处拖拽矩形创建围栏。</summary>
         public bool DragCreateFenceOnDesktop { get; set; }
 

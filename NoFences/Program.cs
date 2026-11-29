@@ -142,6 +142,13 @@ namespace NoFences
                 AppSettings.Instance.Save();
             };
 
+            // 桌面双击检测间隔（调小可减少误触发的围栏隐藏）
+            var intervalMenu = new ToolStripMenuItem(Resources.DoubleClickIntervalMenu);
+            AddIntervalItem(intervalMenu, Resources.DoubleClickIntervalFast, 200);
+            AddIntervalItem(intervalMenu, Resources.DoubleClickIntervalStandard, 300);
+            AddIntervalItem(intervalMenu, Resources.DoubleClickIntervalSystem, 0);
+            quickHideItem.DropDownItems.Add(intervalMenu);
+
             var dragCreateItem = new ToolStripMenuItem(Resources.DragCreateFence) { CheckOnClick = true, Checked = AppSettings.Instance.DragCreateFenceOnDesktop };
             dragCreateItem.Click += delegate
             {
@@ -231,6 +238,8 @@ namespace NoFences
                 trayToggleButton.Text = AnyFenceVisible() ? Resources.TrayHideAll : Resources.TrayShowAll;
                 trayAutoStartItem.Checked = AutoStartUtil.IsEnabled();
                 quickHideItem.Checked = AppSettings.Instance.QuickHideOnDesktopDoubleClick;
+                foreach (var item in intervalItems)
+                    item.Checked = (int)item.Tag == AppSettings.Instance.QuickHideDoubleClickIntervalMs;
                 dragCreateItem.Checked = AppSettings.Instance.DragCreateFenceOnDesktop;
                 privacyItem.Checked = AppSettings.Instance.PrivacyMode;
                 blurItem.Checked = !MicaEnabled();
@@ -249,6 +258,28 @@ namespace NoFences
                 if (e.Button == MouseButtons.Left)
                     ToggleAllFences();
             };
+        }
+
+        private static readonly List<ToolStripMenuItem> intervalItems = new List<ToolStripMenuItem>();
+
+        // 桌面双击间隔预设：快速 200 / 标准 300 / 跟随系统 0
+        private static void AddIntervalItem(ToolStripDropDownItem parent, string label, int intervalMs)
+        {
+            var item = new ToolStripMenuItem(label) { Tag = intervalMs };
+            item.Click += delegate
+            {
+                AppSettings.Instance.QuickHideDoubleClickIntervalMs = intervalMs;
+                AppSettings.Instance.Save();
+                UpdateIntervalChecks();
+            };
+            intervalItems.Add(item);
+            parent.DropDownItems.Add(item);
+        }
+
+        private static void UpdateIntervalChecks()
+        {
+            foreach (var item in intervalItems)
+                item.Checked = (int)item.Tag == AppSettings.Instance.QuickHideDoubleClickIntervalMs;
         }
 
         // 退出并重新启动应用（新实例会等待互斥体释放）

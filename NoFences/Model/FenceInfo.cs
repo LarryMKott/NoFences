@@ -54,6 +54,12 @@ namespace NoFences.Model
         /// <summary>图标逻辑尺寸（DPI 缩放前像素，默认 32）。</summary>
         public int IconSizeLogical { get; set; } = 32;
 
+        /// <summary>条目横向间距（DPI 缩放前像素，默认 6）。</summary>
+        public int ItemSpacingX { get; set; } = 6;
+
+        /// <summary>条目纵向间距（DPI 缩放前像素，默认 6）。</summary>
+        public int ItemSpacingY { get; set; } = 6;
+
         /// <summary>标签页分组；至少含一个标签页（EnsureTabs 保证）。</summary>
         public List<FenceTabInfo> Tabs { get; set; } = new List<FenceTabInfo>();
 

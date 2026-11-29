@@ -177,4 +177,31 @@
   <data name="HotkeyRegisterFailed" xml:space="preserve">
     <value>热键 {0} 注册失败，可能已被其他程序占用</value>
   </data>
+  <data name="DoubleClickIntervalMenu" xml:space="preserve">
+    <value>双击间隔</value>
+  </data>
+  <data name="DoubleClickIntervalFast" xml:space="preserve">
+    <value>快（200 毫秒）</value>
+  </data>
+  <data name="DoubleClickIntervalStandard" xml:space="preserve">
+    <value>标准（300 毫秒）</value>
+  </data>
+  <data name="DoubleClickIntervalSystem" xml:space="preserve">
+    <value>跟随系统</value>
+  </data>
+  <data name="AppearanceSpacingH" xml:space="preserve">
+    <value>水平间距</value>
+  </data>
+  <data name="AppearanceSpacingV" xml:space="preserve">
+    <value>垂直间距</value>
+  </data>
+  <data name="SpacingCompact" xml:space="preserve">
+    <value>紧凑</value>
+  </data>
+  <data name="SpacingStandard" xml:space="preserve">
+    <value>标准</value>
+  </data>
+  <data name="SpacingLoose" xml:space="preserve">
+    <value>宽松</value>
+  </data>
 </root>

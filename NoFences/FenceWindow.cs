@@ -9,6 +9,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using static NoFences.Win32.WindowUtil;
 
@@ -25,6 +26,8 @@ namespace NoFences
         private int itemPadding;
         private int edgeZone;
         private int iconSize;
+        private int itemGapX;   // 条目横向间距（设备像素，外观菜单可调）
+        private int itemGapY;   // 条目纵向间距
         private int scrollbarWidth;
         private int iconLogicalSize = 32;
         private int tabBarHeight;
@@ -113,6 +116,8 @@ namespace NoFences
             edgeZone = ScalePixels(10, dpiScale);
             scrollbarWidth = ScalePixels(5, dpiScale);
             tabBarHeight = ScalePixels(26, dpiScale);
+            itemGapX = ScalePixels(Math.Max(0, fenceInfo.ItemSpacingX), dpiScale);
+            itemGapY = ScalePixels(Math.Max(0, fenceInfo.ItemSpacingY), dpiScale);
         }
 
         private static int ScalePixels(int logical, float scale)
@@ -553,11 +558,11 @@ namespace NoFences
                     if (itemBottom > scrollHeight)
                         scrollHeight = itemBottom;
 
-                    x += itemWidth + itemPadding;
+                    x += itemWidth + itemGapX;
                     if (x + itemWidth > Width)
                     {
                         x = itemPadding;
-                        y += itemHeight + itemPadding;
+                        y += itemHeight + itemGapY;
                     }
                 }
             }
@@ -830,12 +835,23 @@ namespace NoFences
             AddIconSizeItem(iconSizeMenu, Resources.IconSizeXL, 64);
             UpdateIconSizeChecks();
 
+            // 条目间距（水平/垂直分别可调）
+            var spacingH = new ToolStripMenuItem(Resources.AppearanceSpacingH);
+            AddSpacingItems(spacingH, true);
+            var spacingV = new ToolStripMenuItem(Resources.AppearanceSpacingV);
+            AddSpacingItems(spacingV, false);
+            appearanceMenu.DropDownItems.Add(spacingH);
+            appearanceMenu.DropDownItems.Add(spacingV);
+
             var reset = new ToolStripMenuItem(Resources.ResetAppearance);
             reset.Click += delegate
             {
                 fenceInfo.TitleColorArgb = 0;
                 fenceInfo.BackgroundOpacity = 100;
+                fenceInfo.ItemSpacingX = 6;
+                fenceInfo.ItemSpacingY = 6;
                 UpdateOpacityChecks();
+                InitScale();
                 Save();
                 Refresh();
             };
@@ -893,6 +909,41 @@ namespace NoFences
         {
             foreach (var item in iconSizeItems)
                 item.Checked = (int)item.Tag == iconLogicalSize;
+        }
+
+        // 间距预设：紧凑 2 / 标准 6 / 宽松 12（DPI 缩放前像素）
+        private readonly List<ToolStripMenuItem> spacingItems = new List<ToolStripMenuItem>();
+
+        private void AddSpacingItems(ToolStripDropDownItem parent, bool horizontal)
+        {
+            foreach (var pair in new[] { (Resources.SpacingCompact, 2), (Resources.SpacingStandard, 6), (Resources.SpacingLoose, 12) })
+            {
+                var item = new ToolStripMenuItem(pair.Item1) { Tag = pair.Item2, Name = horizontal ? "H" : "V" };
+                item.Click += delegate
+                {
+                    if (horizontal)
+                        fenceInfo.ItemSpacingX = pair.Item2;
+                    else
+                        fenceInfo.ItemSpacingY = pair.Item2;
+                    InitScale();
+                    UpdateSpacingChecks();
+                    Save();
+                    Refresh();
+                };
+                spacingItems.Add(item);
+                parent.DropDownItems.Add(item);
+            }
+            UpdateSpacingChecks();
+        }
+
+        private void UpdateSpacingChecks()
+        {
+            foreach (var item in spacingItems)
+            {
+                int value = (int)item.Tag;
+                bool horizontal = item.Name == "H";
+                item.Checked = value == (horizontal ? fenceInfo.ItemSpacingX : fenceInfo.ItemSpacingY);
+            }
         }
 
         #endregion
@@ -1311,6 +1362,8 @@ namespace NoFences
 
             if (hoveringItem != null && !ModifierKeys.HasFlag(Keys.Shift))
             {
+                // 非前台窗口上的 TrackPopupMenu 会被系统立即关闭，先抢前台
+                SetForegroundWindow(Handle);
                 if (!ModernContextMenu.TryShow(new[] { hoveringItem }, MousePosition, false))
                     shellContextMenu.ShowContextMenu(new[] { new FileInfo(hoveringItem) }, MousePosition);
             }
@@ -1347,16 +1400,16 @@ namespace NoFences
         // 隐私模式：用低对比圆角占位块替代真实条目
         private void DrawPrivacyPlaceholders(Graphics g, int entriesTop)
         {
-            int rowHeight = itemHeight + itemPadding;
+            int rowHeight = itemHeight + itemGapY;
             int rows = Math.Max(1, (Height - entriesTop) / rowHeight);
-            int columns = Math.Max(1, Width / (itemWidth + itemPadding));
+            int columns = Math.Max(1, Width / (itemWidth + itemGapX));
             int index = 0;
             for (int row = 0; row < rows; row++)
             {
                 for (int col = 0; col < columns; col++)
                 {
                     int width = itemWidth - (index % 3) * (itemWidth / 6);   // 交错宽度模拟条目排布
-                    var rect = new Rectangle(itemPadding + col * (itemWidth + itemPadding), entriesTop + itemPadding + row * rowHeight, width, iconSize + textHeight / 2);
+                    var rect = new Rectangle(itemPadding + col * (itemWidth + itemGapX), entriesTop + itemPadding + row * rowHeight, width, iconSize + textHeight / 2);
                     using (GraphicsPath path = RoundedRect(rect, 4))
                     using (SolidBrush brush = new SolidBrush(Color.FromArgb(28, Color.White)))
                         g.FillPath(brush, path);
@@ -1364,6 +1417,11 @@ namespace NoFences
                 }
             }
         }
+
+        // 右键条目弹出系统菜单前必须保证围栏为前台窗口，否则
+        // TrackPopupMenu 会被系统立即关闭（表现为菜单无法弹出）
+        [DllImport("user32.dll")]
+        private static extern bool SetForegroundWindow(IntPtr hWnd);
 
         private static GraphicsPath RoundedRect(Rectangle rect, int radius)
         {
@@ -1394,9 +1452,9 @@ namespace NoFences
         private int HitTestItemIndex(Point dropPoint, int count)
         {
             int entriesTop = titleHeight + EntriesTopOffset;
-            int columns = Math.Max(1, (Width - itemPadding) / (itemWidth + itemPadding));
-            int col = Math.Max(0, (dropPoint.X - itemPadding) / (itemWidth + itemPadding));
-            int row = Math.Max(0, (dropPoint.Y - entriesTop - itemPadding) / (itemHeight + itemPadding));
+            int columns = Math.Max(1, (Width - itemPadding) / (itemWidth + itemGapX));
+            int col = Math.Max(0, (dropPoint.X - itemPadding) / (itemWidth + itemGapX));
+            int row = Math.Max(0, (dropPoint.Y - entriesTop - itemPadding) / (itemHeight + itemGapY));
             int index = row * columns + col;
             if (index > count)
                 index = count;

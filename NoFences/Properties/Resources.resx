@@ -279,4 +279,31 @@
   <data name="HotkeyRegisterFailed" xml:space="preserve">
     <value>Failed to register hotkey {0}. It may already be in use by another program.</value>
   </data>
+  <data name="DoubleClickIntervalMenu" xml:space="preserve">
+    <value>Double-click interval</value>
+  </data>
+  <data name="DoubleClickIntervalFast" xml:space="preserve">
+    <value>Fast (200 ms)</value>
+  </data>
+  <data name="DoubleClickIntervalStandard" xml:space="preserve">
+    <value>Standard (300 ms)</value>
+  </data>
+  <data name="DoubleClickIntervalSystem" xml:space="preserve">
+    <value>Follow system</value>
+  </data>
+  <data name="AppearanceSpacingH" xml:space="preserve">
+    <value>Horizontal spacing</value>
+  </data>
+  <data name="AppearanceSpacingV" xml:space="preserve">
+    <value>Vertical spacing</value>
+  </data>
+  <data name="SpacingCompact" xml:space="preserve">
+    <value>Compact</value>
+  </data>
+  <data name="SpacingStandard" xml:space="preserve">
+    <value>Standard</value>
+  </data>
+  <data name="SpacingLoose" xml:space="preserve">
+    <value>Loose</value>
+  </data>
 </root>

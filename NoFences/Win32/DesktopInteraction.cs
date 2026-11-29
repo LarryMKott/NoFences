@@ -212,8 +212,12 @@ namespace NoFences.Win32
                 case WM_LBUTTONDOWN:
                     {
                         bool blank = IsBlankDesktopPoint(pt);
+                        // 双击间隔可由设置调整（毫秒），0 表示跟随系统双击时间
+                        int intervalMs = AppSettings.Instance.QuickHideDoubleClickIntervalMs;
+                        if (intervalMs <= 0)
+                            intervalMs = SystemInformation.DoubleClickTime;
                         bool doubleClick = blank && lastDownBlank &&
-                            (DateTime.Now - lastDownTime).TotalMilliseconds <= SystemInformation.DoubleClickTime &&
+                            (DateTime.Now - lastDownTime).TotalMilliseconds <= intervalMs &&
                             Math.Abs(pt.X - lastDownPoint.X) <= SystemInformation.DoubleClickSize.Width &&
                             Math.Abs(pt.Y - lastDownPoint.Y) <= SystemInformation.DoubleClickSize.Height;
                         lastDownTime = DateTime.Now;

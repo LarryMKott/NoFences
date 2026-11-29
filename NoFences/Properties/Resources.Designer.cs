@@ -553,5 +553,77 @@ namespace NoFences.Properties {
                 return ResourceManager.GetString("HotkeyRegisterFailed", resourceCulture);
             }
         }
+        /// <summary>
+        ///   Looks up a localized string similar to Double-click interval.
+        /// </summary>
+        internal static string DoubleClickIntervalMenu {
+            get {
+                return ResourceManager.GetString("DoubleClickIntervalMenu", resourceCulture);
+            }
+        }
+        /// <summary>
+        ///   Looks up a localized string similar to Fast (200 ms).
+        /// </summary>
+        internal static string DoubleClickIntervalFast {
+            get {
+                return ResourceManager.GetString("DoubleClickIntervalFast", resourceCulture);
+            }
+        }
+        /// <summary>
+        ///   Looks up a localized string similar to Standard (300 ms).
+        /// </summary>
+        internal static string DoubleClickIntervalStandard {
+            get {
+                return ResourceManager.GetString("DoubleClickIntervalStandard", resourceCulture);
+            }
+        }
+        /// <summary>
+        ///   Looks up a localized string similar to Follow system.
+        /// </summary>
+        internal static string DoubleClickIntervalSystem {
+            get {
+                return ResourceManager.GetString("DoubleClickIntervalSystem", resourceCulture);
+            }
+        }
+        /// <summary>
+        ///   Looks up a localized string similar to Horizontal spacing.
+        /// </summary>
+        internal static string AppearanceSpacingH {
+            get {
+                return ResourceManager.GetString("AppearanceSpacingH", resourceCulture);
+            }
+        }
+        /// <summary>
+        ///   Looks up a localized string similar to Vertical spacing.
+        /// </summary>
+        internal static string AppearanceSpacingV {
+            get {
+                return ResourceManager.GetString("AppearanceSpacingV", resourceCulture);
+            }
+        }
+        /// <summary>
+        ///   Looks up a localized string similar to Compact.
+        /// </summary>
+        internal static string SpacingCompact {
+            get {
+                return ResourceManager.GetString("SpacingCompact", resourceCulture);
+            }
+        }
+        /// <summary>
+        ///   Looks up a localized string similar to Standard.
+        /// </summary>
+        internal static string SpacingStandard {
+            get {
+                return ResourceManager.GetString("SpacingStandard", resourceCulture);
+            }
+        }
+        /// <summary>
+        ///   Looks up a localized string similar to Loose.
+        /// </summary>
+        internal static string SpacingLoose {
+            get {
+                return ResourceManager.GetString("SpacingLoose", resourceCulture);
+            }
+        }
     }
 }
