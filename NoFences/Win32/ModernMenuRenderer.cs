@@ -7,9 +7,8 @@ using System.Windows.Forms;
 namespace NoFences.Win32
 {
     /// <summary>
-    /// Applies the Windows 11 style theme (light/dark, flat colors, rounded corners)
-    /// to a ContextMenuStrip. Corners are rounded through DWMWA_WINDOW_CORNER_PREFERENCE,
-    /// which is only honored on Windows 11 and newer.
+    /// 为 ContextMenuStrip 应用 Windows 11 风格主题（亮/暗、扁平配色、圆角）。
+    /// 圆角通过 DWMWA_WINDOW_CORNER_PREFERENCE 实现，仅 Windows 11 及以上生效。
     /// </summary>
     public static class ModernMenuTheme
     {
@@ -61,15 +60,15 @@ namespace NoFences.Win32
             }
             catch
             {
-                // Fall back to light mode when the setting cannot be read
+                // 读取不到设置时回退到亮色模式
             }
             return false;
         }
     }
 
     /// <summary>
-    /// Flat, theme aware menu renderer approximating the Windows 11 context menu:
-    /// solid background, subtle rounded hover, thin separators, no image margin.
+    /// 扁平化的主题感知菜单渲染器，近似 Windows 11 右键菜单观感：
+    /// 纯色背景、圆角悬停高亮、细分割线、无图标边条。
     /// </summary>
     public class ModernMenuRenderer : ToolStripProfessionalRenderer
     {
@@ -120,7 +119,7 @@ namespace NoFences.Win32
         protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e)
         {
             if (rounded)
-                return;   // DWM already draws the border for rounded windows on Windows 11
+                return;   // Windows 11 的圆角窗口由 DWM 负责描边
 
             using (Pen pen = new Pen(border))
             {
@@ -133,7 +132,7 @@ namespace NoFences.Win32
 
         protected override void OnRenderImageMargin(ToolStripRenderEventArgs e)
         {
-            // No image margin strip
+            // 不绘制图标边条
         }
 
         protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e)

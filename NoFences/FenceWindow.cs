@@ -58,7 +58,7 @@ namespace NoFences
             iconFont = new Font(family, 9);
         }
 
-        // Layout metrics in device pixels, scaled with the monitor DPI
+        // 布局度量（设备像素），随显示器 DPI 缩放
         private void InitScale()
         {
             float scale = DeviceDpi / 96f;
@@ -80,7 +80,7 @@ namespace NoFences
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
-            // Keep the fence square on Windows 11 and rescale with the real monitor DPI
+            // Windows 11 下保持围栏方角，并按真实显示器 DPI 重新缩放
             WindowUtil.SetRoundedCorners(Handle, false);
             InitScale();
         }
@@ -440,13 +440,12 @@ namespace NoFences
             FenceManager.Instance.CreateFence(Resources.NewFenceName);
         }
 
-        #region Language menu
+        #region 语言菜单
 
         private ToolStripMenuItem languageToolStripMenuItem;
         private readonly List<ToolStripMenuItem> languageItems = new List<ToolStripMenuItem>();
 
-        // The language setting is applied on startup (CurrentUICulture) and forms read
-        // their localized strings when constructed, so switching needs a restart
+        // 语言设置在启动时应用（CurrentUICulture），窗体在构造时读取本地化字符串，因此切换需要重启
         private void BuildLanguageMenu()
         {
             languageToolStripMenuItem = new ToolStripMenuItem(Resources.LanguageMenu);

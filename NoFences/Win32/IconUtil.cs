@@ -48,15 +48,14 @@ namespace NoFences.Win32
         private const uint SHGSI_LARGEICON = 0x0;
         private const uint SHGSI_SMALLICON = 0x1;
 
-        #region DPI sized shell icons
+        #region 按 DPI 获取 Shell 图标
 
         private const uint SIIGBF_BIGGERSIZEOK = 0x1;
         private const uint SIIGBF_ICONONLY = 0x4;
 
         /// <summary>
-        /// Gets a DPI sized icon for a file or folder through the shell
-        /// (resolves shortcuts and keeps the correct themed icon). Returns
-        /// null when the shell cannot provide one, so callers can fall back.
+        /// 经 Shell 获取文件或文件夹的 DPI 尺寸图标（解析快捷方式并保持主题正确）。
+        /// Shell 无法提供时返回 null，由调用方回退。
         /// </summary>
         public static Icon GetShellItemIcon(string path, int sizePx)
         {
@@ -91,7 +90,7 @@ namespace NoFences.Win32
             }
         }
 
-        // Converts a 32bpp HBITMAP into an Icon while preserving the alpha channel
+        // 把 32bpp HBITMAP 转换为 Icon 并保留 alpha 通道
         private static Icon IconFromHbitmap(IntPtr hbitmap)
         {
             BITMAP bitmap;
@@ -107,7 +106,7 @@ namespace NoFences.Win32
             BITMAPINFOHEADER header = new BITMAPINFOHEADER();
             header.biSize = Marshal.SizeOf(typeof(BITMAPINFOHEADER));
             header.biWidth = width;
-            header.biHeight = -height;   // negative = top-down scan lines
+            header.biHeight = -height;   // 负值 = 自顶向下的扫描行
             header.biPlanes = 1;
             header.biBitCount = 32;
             header.biCompression = 0;    // BI_RGB

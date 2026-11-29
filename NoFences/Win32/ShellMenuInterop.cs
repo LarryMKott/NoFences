@@ -7,14 +7,14 @@ using System.Runtime.InteropServices;
 namespace NoFences.Win32
 {
     /// <summary>
-    /// COM interop to host the shell context menu with our own UI instead of TrackPopupMenu.
-    /// Binding follows the same proven GetUIObjectOf route as ShellContextMenu.
+    /// 在自绘界面中承载 Shell 右键菜单所需的 COM 互操作（不使用 TrackPopupMenu）。
+    /// 绑定方式沿用 ShellContextMenu 中已验证的 GetUIObjectOf 路线。
     /// </summary>
     internal static class ShellMenuInterop
     {
         private const uint CMD_FIRST = 1;
 
-        #region Flags
+        #region 标志常量
 
         private const uint MIIM_BITMAP = 0x80;
         private const uint MIIM_FTYPE = 0x100;
@@ -46,11 +46,11 @@ namespace NoFences.Win32
 
         #endregion
 
-        #region Public facade
+        #region 对外入口
 
         /// <summary>
-        /// Binds an IContextMenu for the given paths. All paths must share one parent
-        /// directory (same limitation as ShellContextMenu).
+        /// 为给定路径绑定 IContextMenu。所有路径必须位于同一父目录
+        /// （与 ShellContextMenu 的限制一致）。
         /// </summary>
         public static IContextMenu BindContextMenu(string[] paths)
         {
@@ -99,7 +99,7 @@ namespace NoFences.Win32
                     int hr = parent.ParseDisplayName(IntPtr.Zero, IntPtr.Zero, name, ref eaten, out pidl, ref attributes);
                     if (hr != 0)
                     {
-                        // Some folders only accept fully qualified names
+                        // 某些目录只接受完整路径形式的名称
                         eaten = 0;
                         attributes = 0;
                         hr = parent.ParseDisplayName(IntPtr.Zero, IntPtr.Zero, paths[i], ref eaten, out pidl, ref attributes);
@@ -127,9 +127,8 @@ namespace NoFences.Win32
         }
 
         /// <summary>
-        /// Queries the shell menu into an HMENU and walks it into a plain item model.
-        /// Returns null when the menu cannot be rendered faithfully (owner drawn or
-        /// bitmap items need IContextMenu2/3 drawing support).
+        /// 把 Shell 菜单查询进 HMENU 并遍历为纯数据模型。当菜单无法被忠实渲染
+        /// （自绘或位图项需要 IContextMenu2/3 的绘制支持）时返回 null。
         /// </summary>
         public static ShellMenuItemModel[] QueryMenuItems(IContextMenu contextMenu, string[] paths, bool extendedVerbs)
         {
@@ -152,7 +151,7 @@ namespace NoFences.Win32
             }
         }
 
-        /// <summary>Invokes a command by its menu id offset (wID - CMD_FIRST).</summary>
+        /// <summary>按菜单项 ID 偏移（wID - CMD_FIRST）调用命令。</summary>
         public static void InvokeMenuCommand(IContextMenu contextMenu, uint idOffset, Point invokePoint, string workingDirectory)
         {
             CMINVOKECOMMANDINFOEX invoke = new CMINVOKECOMMANDINFOEX();
@@ -168,10 +167,10 @@ namespace NoFences.Win32
             contextMenu.InvokeCommand(ref invoke);
         }
 
-        /// <summary>Converts an HBITMAP delivered via MENUITEMINFO.hbmpItem into a Bitmap.</summary>
+        /// <summary>把 MENUITEMINFO.hbmpItem 交付的 HBITMAP 转换为 Bitmap。</summary>
         public static Bitmap GetMenuBitmap(IntPtr hbmpItem)
         {
-            if ((long)hbmpItem <= 10)   // HBMMENU_* special values, not real bitmaps
+            if ((long)hbmpItem <= 10)   // HBMMENU_* 特殊值，不是真实位图
                 return null;
 
             try
@@ -188,7 +187,7 @@ namespace NoFences.Win32
 
         #endregion
 
-        #region Menu walking
+        #region 菜单遍历
 
         private static bool EnumMenuItems(IContextMenu contextMenu, IntPtr hMenu, List<ShellMenuItemModel> result)
         {
@@ -212,7 +211,7 @@ namespace NoFences.Win32
                         continue;
 
                     if ((info.fType & MFT_OWNERDRAW) != 0 || (info.fType & MFT_BITMAP) != 0)
-                        return false;   // cannot render faithfully without IContextMenu2/3 drawing
+                        return false;   // 脱离 IContextMenu2/3 的绘制支持无法忠实渲染
 
                     if ((info.fType & MFT_SEPARATOR) != 0)
                     {
@@ -230,8 +229,7 @@ namespace NoFences.Win32
                     if (info.hSubMenu != IntPtr.Zero)
                     {
                         item.SubItems = new List<ShellMenuItemModel>();
-                        // Submenus like "Send To" are filled lazily; poke the shell the
-                        // same way TrackPopupMenu would before walking them.
+                        // “发送到”等子菜单是惰性填充的；遍历前按 TrackPopupMenu 的方式通知 Shell 填充
                         IContextMenu2 contextMenu2 = contextMenu as IContextMenu2;
                         if (contextMenu2 != null)
                         {
@@ -241,7 +239,7 @@ namespace NoFences.Win32
                             }
                             catch
                             {
-                                // Some handlers do not implement message forwarding
+                                // 某些处理器不支持消息转发
                             }
                         }
 
@@ -262,7 +260,7 @@ namespace NoFences.Win32
 
         #endregion
 
-        #region Helpers
+        #region 辅助方法
 
         private static IShellFolder GetDesktopFolder()
         {
@@ -288,7 +286,7 @@ namespace NoFences.Win32
 
         #endregion
 
-        #region Model
+        #region 菜单项模型
 
         public class ShellMenuItemModel
         {
@@ -310,7 +308,7 @@ namespace NoFences.Win32
 
         #endregion
 
-        #region Win32
+        #region Win32 声明
 
         [DllImport("shell32.dll")]
         private static extern int SHGetDesktopFolder(out IntPtr ppshf);
@@ -359,7 +357,7 @@ namespace NoFences.Win32
 
         #endregion
 
-        #region Shell interfaces
+        #region Shell COM 接口
 
         [ComImport]
         [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]

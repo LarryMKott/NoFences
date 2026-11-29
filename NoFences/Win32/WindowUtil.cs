@@ -128,7 +128,7 @@ namespace NoFences.Win32
     [DllImport("uxtheme.dll", EntryPoint = "#135", SetLastError = true, CharSet = CharSet.Unicode)]
     public static extern int SetPreferredAppMode(int preferredAppMode);
 
-    // Rounds or un-rounds the window corners (Windows 11 only, DWMWCP_DONOTROUND/DWMWCP_ROUND)
+    // 圆角/取消圆角窗口（仅 Windows 11，DWMWCP_ROUND / DWMWCP_DONOTROUND）
     public static void SetRoundedCorners(IntPtr handle, bool rounded)
     {
         if (Environment.OSVersion.Version.Build < 22000)

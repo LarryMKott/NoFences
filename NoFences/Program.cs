@@ -28,13 +28,13 @@ namespace NoFences
                 {
                     try
                     {
-                        // A restarting instance releases the mutex on exit; wait briefly for it
+                        // 重启中的实例退出时会释放互斥体；稍等片刻
                         if (mutex.WaitOne(TimeSpan.FromSeconds(5)))
                             createdNew = true;
                     }
                     catch (AbandonedMutexException)
                     {
-                        createdNew = true;   // previous owner died; the mutex is ours
+                        createdNew = true;   // 前任属主已死亡，互斥体归我们所有
                     }
                 }
 

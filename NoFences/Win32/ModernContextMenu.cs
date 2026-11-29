@@ -7,12 +7,10 @@ using System.Windows.Forms;
 namespace NoFences.Win32
 {
     /// <summary>
-    /// Windows 11 style context menu for fence items. The shell is queried through
-    /// the classic IContextMenu interface (which carries every installed command,
-    /// including third party extensions) and the resulting menu is rendered with
-    /// our themed rounded renderer. When the menu contains owner drawn entries
-    /// that only render correctly through the classic TrackPopupMenu path,
-    /// TryShow returns false so the caller can fall back to ShellContextMenu.
+    /// 围栏条目的 Windows 11 风格右键菜单。Shell 经典 IContextMenu 接口承载全部
+    /// 已安装命令（含第三方扩展），再由我们的主题渲染器绘制。当菜单包含只能
+    /// 通过经典 TrackPopupMenu 正确绘制的自绘项时，TryShow 返回 false，
+    /// 由调用方回退到 ShellContextMenu。
     /// </summary>
     public static class ModernContextMenu
     {

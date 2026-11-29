@@ -8,13 +8,13 @@ namespace NoFences.Model
 {
     public class AppSettings
     {
-        /* 
-         * DO NOT RENAME PROPERTIES. Used for XML serialization.
+        /*
+         * 请勿重命名属性：XML 序列化依赖属性名。
          */
 
         public static AppSettings Instance { get; private set; }
 
-        /// <summary>UI language: "auto" (system), "en" or "zh-CN".</summary>
+        /// <summary>界面语言："auto"（跟随系统）、"en" 或 "zh-CN"。</summary>
         public string Language { get; set; }
 
         private static string SettingsPath
@@ -43,7 +43,7 @@ namespace NoFences.Model
             }
             catch
             {
-                // Corrupt settings must never block startup
+                // 损坏的设置绝不能阻塞启动
                 Instance = new AppSettings();
             }
             if (Instance.Language == null)
@@ -58,7 +58,7 @@ namespace NoFences.Model
                 serializer.Serialize(writer, this);
         }
 
-        // Applies the configured UI language; called once at startup before any window is created
+        // 应用已配置的界面语言；启动时、创建任何窗口之前调用一次
         public static void ApplyCulture()
         {
             switch (Instance.Language)
