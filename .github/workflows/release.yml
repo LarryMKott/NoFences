@@ -78,8 +78,8 @@ jobs:
           $langDir = "${env:ProgramFiles(x86)}\Inno Setup 6\Languages"
           New-Item -ItemType Directory -Force -Path $langDir | Out-Null
           $urls = @(
-            "https://raw.githubusercontent.com/jrsoftware/issrc/main/Files/Languages/Unofficial/ChineseSimplified.isl",
-            "https://cdn.jsdelivr.net/gh/jrsoftware/issrc@main/Files/Languages/Unofficial/ChineseSimplified.isl"
+            "https://raw.githubusercontent.com/jrsoftware/issrc/main/Files/Languages/ChineseSimplified.isl",
+            "https://cdn.jsdelivr.net/gh/jrsoftware/issrc@main/Files/Languages/ChineseSimplified.isl"
           )
           $dest = "$langDir\ChineseSimplified.isl"
           $ok = $false
