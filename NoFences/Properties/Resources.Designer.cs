@@ -347,5 +347,50 @@ namespace NoFences.Properties {
                 return ResourceManager.GetString("PortalUnavailable", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Icon size.
+        /// </summary>
+        internal static string IconSizeMenu {
+            get {
+                return ResourceManager.GetString("IconSizeMenu", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Small.
+        /// </summary>
+        internal static string IconSizeSmall {
+            get {
+                return ResourceManager.GetString("IconSizeSmall", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Medium.
+        /// </summary>
+        internal static string IconSizeMedium {
+            get {
+                return ResourceManager.GetString("IconSizeMedium", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Large.
+        /// </summary>
+        internal static string IconSizeLarge {
+            get {
+                return ResourceManager.GetString("IconSizeLarge", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Extra large.
+        /// </summary>
+        internal static string IconSizeXL {
+            get {
+                return ResourceManager.GetString("IconSizeXL", resourceCulture);
+            }
+        }
     }
 }

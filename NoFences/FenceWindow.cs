@@ -25,6 +25,7 @@ namespace NoFences
         private int edgeZone;
         private int iconSize;
         private int scrollbarWidth;
+        private int iconLogicalSize = 32;
         private const float shadowDist = 1.5f;
 
         private readonly FenceInfo fenceInfo;
@@ -77,9 +78,9 @@ namespace NoFences
             itemWidth = ScalePixels(75, scale);
             textHeight = ScalePixels(35, scale);
             itemPadding = ScalePixels(15, scale);
-            itemHeight = ScalePixels(32, scale) + itemPadding + textHeight;
+            iconSize = ScalePixels(iconLogicalSize, scale);
+            itemHeight = iconSize + itemPadding + textHeight;
             edgeZone = ScalePixels(10, scale);
-            iconSize = ScalePixels(32, scale);
             scrollbarWidth = ScalePixels(5, scale);
         }
 
@@ -106,6 +107,7 @@ namespace NoFences
             //DesktopUtil.PreventMinimize(Handle);
             logicalTitleHeight = (fenceInfo.TitleHeight < 16 || fenceInfo.TitleHeight > 100) ? 35 : fenceInfo.TitleHeight;
             titleHeight = LogicalToDeviceUnits(logicalTitleHeight);
+            iconLogicalSize = fenceInfo.IconSizeLogical < 16 || fenceInfo.IconSizeLogical > 96 ? 32 : fenceInfo.IconSizeLogical;
 
             InitScale();
             ModernMenuTheme.Apply(appContextMenu);
@@ -144,6 +146,18 @@ namespace NoFences
             {
                 m.Result = IntPtr.Zero;
                 return;
+            }
+
+            // 双击标题栏收起/展开（WM_NCLBUTTONDBLCLK）
+            if (m.Msg == 0x00A3)
+            {
+                var ncPt = PointToClient(new Point(m.LParam.ToInt32()));
+                if (ncPt.Y < titleHeight)
+                {
+                    ToggleCollapse();
+                    m.Result = IntPtr.Zero;
+                    return;
+                }
             }
 
             // Mouse leave
@@ -303,6 +317,23 @@ namespace NoFences
                 Height = titleHeight;
                 Refresh();
             }
+        }
+
+        // 双击标题栏触发的收起/展开（与悬停收起相互独立）
+        private void ToggleCollapse()
+        {
+            if (isMinified)
+            {
+                isMinified = false;
+                Height = prevHeight;
+            }
+            else
+            {
+                prevHeight = Height;
+                isMinified = true;
+                Height = titleHeight;
+            }
+            Refresh();
         }
 
         private void minifyToolStripMenuItem_Click(object sender, EventArgs e)
@@ -614,6 +645,14 @@ namespace NoFences
             AddOpacityItem(opacityMenu, Resources.OpacityFull, 255);
             UpdateOpacityChecks();
 
+            var iconSizeMenu = new ToolStripMenuItem(Resources.IconSizeMenu);
+            appearanceMenu.DropDownItems.Add(iconSizeMenu);
+            AddIconSizeItem(iconSizeMenu, Resources.IconSizeSmall, 24);
+            AddIconSizeItem(iconSizeMenu, Resources.IconSizeMedium, 32);
+            AddIconSizeItem(iconSizeMenu, Resources.IconSizeLarge, 48);
+            AddIconSizeItem(iconSizeMenu, Resources.IconSizeXL, 64);
+            UpdateIconSizeChecks();
+
             var reset = new ToolStripMenuItem(Resources.ResetAppearance);
             reset.Click += delegate
             {
@@ -653,6 +692,30 @@ namespace NoFences
                     nearest = preset;
             foreach (var item in opacityItems)
                 item.Checked = (int)item.Tag == nearest;
+        }
+
+        private readonly List<ToolStripMenuItem> iconSizeItems = new List<ToolStripMenuItem>();
+
+        private void AddIconSizeItem(ToolStripDropDownItem parent, string label, int size)
+        {
+            var item = new ToolStripMenuItem(label) { Tag = size };
+            item.Click += delegate
+            {
+                iconLogicalSize = size;
+                fenceInfo.IconSizeLogical = size;
+                InitScale();
+                UpdateIconSizeChecks();
+                Save();
+                Refresh();
+            };
+            iconSizeItems.Add(item);
+            parent.DropDownItems.Add(item);
+        }
+
+        private void UpdateIconSizeChecks()
+        {
+            foreach (var item in iconSizeItems)
+                item.Checked = (int)item.Tag == iconLogicalSize;
         }
 
         #endregion

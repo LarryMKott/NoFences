@@ -51,6 +51,9 @@ namespace NoFences.Model
         /// <summary>文件夹门户路径；为空表示普通围栏。</summary>
         public string PortalPath { get; set; }
 
+        /// <summary>图标逻辑尺寸（DPI 缩放前像素，默认 32）。</summary>
+        public int IconSizeLogical { get; set; } = 32;
+
         public List<string> Files { get; set; } = new List<string>();
 
         public FenceInfo()

@@ -210,4 +210,19 @@
   <data name="PortalUnavailable" xml:space="preserve">
     <value>Folder unavailable</value>
   </data>
+  <data name="IconSizeMenu" xml:space="preserve">
+    <value>Icon size</value>
+  </data>
+  <data name="IconSizeSmall" xml:space="preserve">
+    <value>Small</value>
+  </data>
+  <data name="IconSizeMedium" xml:space="preserve">
+    <value>Medium</value>
+  </data>
+  <data name="IconSizeLarge" xml:space="preserve">
+    <value>Large</value>
+  </data>
+  <data name="IconSizeXL" xml:space="preserve">
+    <value>Extra large</value>
+  </data>
 </root>
