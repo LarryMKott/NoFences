@@ -49,7 +49,9 @@ namespace NoFences.Win32
                 ModernMenuTheme.Apply(menu);
                 lastContextMenu = menu;
                 if (owner != null)
-                    menu.Show(owner, screenPoint);   // 带所有者显示，菜单不会被系统立即关闭
+                    // 带所有者显示，菜单不会被系统立即关闭；Show(Control, Point) 的
+                    // 坐标是相对 owner 客户区的，需把屏幕坐标换算过去
+                    menu.Show(owner, owner.PointToClient(screenPoint));
                 else
                     menu.Show(screenPoint);
                 return true;

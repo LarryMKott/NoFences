@@ -12,6 +12,8 @@ namespace NoFences.Win32
     /// </summary>
     public static class ModernMenuTheme
     {
+        private const int DWMWA_SYSTEMBACKDROP_TYPE = 38;
+
         private static bool? isDark;
 
         public static bool IsDark
@@ -27,16 +29,31 @@ namespace NoFences.Win32
         public static void Apply(ContextMenuStrip menu)
         {
             bool rounded = IsRoundedCornersSupported();
-            menu.Renderer = new ModernMenuRenderer(IsDark, rounded);
-            menu.ShowImageMargin = false;
+            // Windows 11 原生右键菜单为亚克力半透明背景：DWM 材质 + 半透明配色，
+            // 命令图标显示在左侧列，与资源管理器右键菜单一致
+            bool translucent = Environment.OSVersion.Version.Build >= 22621;
+            menu.Renderer = new ModernMenuRenderer(IsDark, rounded, translucent);
+            menu.ShowImageMargin = true;
 
             if (rounded)
             {
                 menu.HandleCreated += delegate
                 {
                     WindowUtil.SetRoundedCorners(menu.Handle, true);
+                    if (translucent)
+                    {
+                        // DWMSBT_TRANSIENTWINDOW：临时窗口的亚克力材质
+                        int backdropType = 3;
+                        DropShadow.DwmSetWindowAttribute(menu.Handle, DWMWA_SYSTEMBACKDROP_TYPE, ref backdropType, 4);
+                    }
                 };
             }
+
+            // 原生菜单条目更高，通过内边距拉齐观感
+            menu.ItemAdded += delegate(object sender, ToolStripItemEventArgs e)
+            {
+                e.Item.Padding = new Padding(0, 6, 0, 6);
+            };
         }
 
         private static bool IsRoundedCornersSupported()
@@ -84,32 +101,43 @@ namespace NoFences.Win32
         private readonly Color arrow;
 
         public ModernMenuRenderer(bool dark, bool rounded)
+            : this(dark, rounded, false)
+        {
+        }
+
+        // translucent：配合 DWM 亚克力背景使用半透明配色
+        public ModernMenuRenderer(bool dark, bool rounded, bool translucent)
             : base(new ProfessionalColorTable())
         {
             this.dark = dark;
             this.rounded = rounded;
+            this.translucent = translucent;
 
             if (dark)
             {
-                background = Color.FromArgb(43, 43, 43);
-                hover = Color.FromArgb(63, 63, 63);
-                border = Color.FromArgb(96, 96, 96);
-                separator = Color.FromArgb(66, 66, 66);
+                int alpha = translucent ? 160 : 255;
+                background = Color.FromArgb(alpha, 40, 40, 42);
+                hover = Color.FromArgb(translucent ? 60 : 255, 255, 255, 255);
+                border = Color.FromArgb(alpha, 96, 96, 96);
+                separator = Color.FromArgb(60, 255, 255, 255);
                 text = Color.FromArgb(243, 243, 243);
                 textDisabled = Color.FromArgb(138, 138, 138);
                 arrow = Color.FromArgb(160, 160, 160);
             }
             else
             {
-                background = Color.FromArgb(249, 249, 249);
-                hover = Color.FromArgb(229, 229, 229);
-                border = Color.FromArgb(217, 217, 217);
-                separator = Color.FromArgb(224, 224, 224);
+                int alpha = translucent ? 190 : 255;
+                background = Color.FromArgb(alpha, 249, 249, 249);
+                hover = Color.FromArgb(translucent ? 70 : 255, 0, 0, 0);
+                border = Color.FromArgb(alpha, 217, 217, 217);
+                separator = Color.FromArgb(60, 0, 0, 0);
                 text = Color.FromArgb(27, 27, 27);
                 textDisabled = Color.FromArgb(157, 157, 157);
                 arrow = Color.FromArgb(95, 95, 95);
             }
         }
+
+        private readonly bool translucent;
 
         protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e)
         {
