@@ -31,18 +31,18 @@ namespace NoFences.Model
             else return null;
         }
 
-        public Icon ExtractIcon(ThumbnailProvider thumbnailProvider)
+        public Icon ExtractIcon(ThumbnailProvider thumbnailProvider, int size)
         {
             if (Type == EntryType.File)
             {
                 if (thumbnailProvider.IsSupported(Path))
-                    return thumbnailProvider.GenerateThumbnail(Path);
+                    return thumbnailProvider.GenerateThumbnail(Path, size);
                 else
-                    return Icon.ExtractAssociatedIcon(Path);
+                    return IconUtil.GetShellItemIcon(Path, size) ?? Icon.ExtractAssociatedIcon(Path);
             }
             else
             {
-                return IconUtil.FolderLarge;
+                return IconUtil.GetShellItemIcon(Path, size) ?? IconUtil.FolderLarge;
             }
         }
 

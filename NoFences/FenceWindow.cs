@@ -14,11 +14,14 @@ namespace NoFences
     {
         private int logicalTitleHeight;
         private int titleHeight;
-        private const int titleOffset = 3;
-        private const int itemWidth = 75;
-        private const int itemHeight = 32 + itemPadding + textHeight;
-        private const int textHeight = 35;
-        private const int itemPadding = 15;
+        private int titleOffset;
+        private int itemWidth;
+        private int itemHeight;
+        private int textHeight;
+        private int itemPadding;
+        private int edgeZone;
+        private int iconSize;
+        private int scrollbarWidth;
         private const float shadowDist = 1.5f;
 
         private readonly FenceInfo fenceInfo;
@@ -52,6 +55,33 @@ namespace NoFences
             iconFont = new Font(family, 9);
         }
 
+        // Layout metrics in device pixels, scaled with the monitor DPI
+        private void InitScale()
+        {
+            float scale = DeviceDpi / 96f;
+            titleOffset = ScalePixels(3, scale);
+            itemWidth = ScalePixels(75, scale);
+            textHeight = ScalePixels(35, scale);
+            itemPadding = ScalePixels(15, scale);
+            itemHeight = ScalePixels(32, scale) + itemPadding + textHeight;
+            edgeZone = ScalePixels(10, scale);
+            iconSize = ScalePixels(32, scale);
+            scrollbarWidth = ScalePixels(5, scale);
+        }
+
+        private static int ScalePixels(int logical, float scale)
+        {
+            return (int)Math.Round(logical * scale);
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            // Keep the fence square on Windows 11 and rescale with the real monitor DPI
+            WindowUtil.SetRoundedCorners(Handle, false);
+            InitScale();
+        }
+
         public FenceWindow(FenceInfo fenceInfo)
         {
             InitializeComponent();
@@ -62,7 +92,10 @@ namespace NoFences
             //DesktopUtil.PreventMinimize(Handle);
             logicalTitleHeight = (fenceInfo.TitleHeight < 16 || fenceInfo.TitleHeight > 100) ? 35 : fenceInfo.TitleHeight;
             titleHeight = LogicalToDeviceUnits(logicalTitleHeight);
-            
+
+            InitScale();
+            ModernMenuTheme.Apply(appContextMenu);
+
             this.MouseWheel += FenceWindow_MouseWheel;
             thumbnailProvider.IconThumbnailLoaded += ThumbnailProvider_IconThumbnailLoaded;
 
@@ -135,19 +168,19 @@ namespace NoFences
                     FenceWindow_MouseEnter(null, null);
                 }
 
-                if (pt.X < 10 && pt.Y < 10)
+                if (pt.X < edgeZone && pt.Y < edgeZone)
                     m.Result = new IntPtr(HTTOPLEFT);
-                else if (pt.X > (Width - 10) && pt.Y < 10)
+                else if (pt.X > (Width - edgeZone) && pt.Y < edgeZone)
                     m.Result = new IntPtr(HTTOPRIGHT);
-                else if (pt.X < 10 && pt.Y > (Height - 10))
+                else if (pt.X < edgeZone && pt.Y > (Height - edgeZone))
                     m.Result = new IntPtr(HTBOTTOMLEFT);
-                else if (pt.X > (Width - 10) && pt.Y > (Height - 10))
+                else if (pt.X > (Width - edgeZone) && pt.Y > (Height - edgeZone))
                     m.Result = new IntPtr(HTBOTTOMRIGHT);
-                else if (pt.Y > (Height - 10))
+                else if (pt.Y > (Height - edgeZone))
                     m.Result = new IntPtr(HTBOTTOM);
-                else if (pt.X < 10)
+                else if (pt.X < edgeZone)
                     m.Result = new IntPtr(HTLEFT);
-                else if (pt.X > (Width - 10))
+                else if (pt.X > (Width - edgeZone))
                     m.Result = new IntPtr(HTRIGHT);
             }
         }
@@ -303,7 +336,7 @@ namespace NoFences
             {
                 var contentHeight = Height - titleHeight;
                 var scrollbarHeight = contentHeight - scrollHeight;
-                e.Graphics.FillRectangle(new SolidBrush(Color.FromArgb(150, Color.Black)), new Rectangle(Width - 5, titleHeight + scrollOffset, 5, scrollbarHeight));
+                e.Graphics.FillRectangle(new SolidBrush(Color.FromArgb(150, Color.Black)), new Rectangle(Width - scrollbarWidth, titleHeight + scrollOffset, scrollbarWidth, scrollbarHeight));
 
                 scrollOffset = Math.Min(scrollOffset, scrollHeight);
             }
@@ -325,7 +358,7 @@ namespace NoFences
 
         private void RenderEntry(Graphics g, FenceEntry entry, int x, int y)
         {
-            var icon = entry.ExtractIcon(thumbnailProvider);
+            var icon = entry.ExtractIcon(thumbnailProvider, iconSize);
             var name = entry.Name;
 
             var textPosition = new PointF(x, y + icon.Height + 5);
@@ -465,7 +498,8 @@ namespace NoFences
 
             if (hoveringItem != null && !ModifierKeys.HasFlag(Keys.Shift))
             {
-                shellContextMenu.ShowContextMenu(new[] { new FileInfo(hoveringItem) }, MousePosition);
+                if (!ModernContextMenu.TryShow(new[] { hoveringItem }, MousePosition, false))
+                    shellContextMenu.ShowContextMenu(new[] { new FileInfo(hoveringItem) }, MousePosition);
             }
             else
             {

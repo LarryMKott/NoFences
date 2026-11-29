@@ -37,22 +37,23 @@ namespace NoFences.Util
             return SupportedExtensions.Any(ext => path.EndsWith(ext));
         }
 
-        public Icon GenerateThumbnail(string path)
+        public Icon GenerateThumbnail(string path, int size)
         {
-            if (!iconCache.ContainsKey(path))
+            var key = path + "#" + size;
+            if (!iconCache.ContainsKey(key))
             {
-                return SubmitGeneratorTask(path).icon;
+                return SubmitGeneratorTask(path, size).icon;
             }
             else
             {
-                return iconCache[path].icon;
+                return iconCache[key].icon;
             }
         }
 
-        private ThumbnailState SubmitGeneratorTask(string path)
+        private ThumbnailState SubmitGeneratorTask(string path, int size)
         {
             var state = new ThumbnailState() { icon = Icon.ExtractAssociatedIcon(path) };
-            iconCache[path] = state;
+            iconCache[path + "#" + size] = state;
 
             Task.Run(() =>
             {
@@ -61,7 +62,7 @@ namespace NoFences.Util
                 {
                     using (var img = Image.FromStream(ms))
                     {
-                        var thumb = (Bitmap)img.GetThumbnailImage(32, 32, () => false, IntPtr.Zero);
+                        var thumb = (Bitmap)img.GetThumbnailImage(size, size, () => false, IntPtr.Zero);
                         var icon = Icon.FromHandle(thumb.GetHicon());
                         state.icon = icon;
                         IconThumbnailLoaded(this, new EventArgs());

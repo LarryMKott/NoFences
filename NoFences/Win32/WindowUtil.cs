@@ -5,6 +5,10 @@ namespace NoFences.Win32
 {
     public class WindowUtil
     {
+        private const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
+        private const int DWMWCP_DONOTROUND = 1;
+        private const int DWMWCP_ROUND = 2;
+
         public const int WM_NCHITTEST = 0x84;          // variables for dragging the form
         public const int HTCLIENT = 0x1;
         public const int HTCAPTION = 0x2;
@@ -63,8 +67,18 @@ namespace NoFences.Win32
             // ...
         }
 
-        [DllImport("user32.dll")]
-        public static extern IntPtr GetWindowLong(IntPtr hWnd, int nIndex);
+        [DllImport("user32.dll", EntryPoint = "GetWindowLong")]
+        private static extern Int32 IntGetWindowLong(IntPtr hWnd, int nIndex);
+
+        [DllImport("user32.dll", EntryPoint = "GetWindowLongPtr")]
+        private static extern IntPtr IntGetWindowLongPtr(IntPtr hWnd, int nIndex);
+
+        public static IntPtr GetWindowLong(IntPtr hWnd, int nIndex)
+        {
+            if (IntPtr.Size == 8)
+                return IntGetWindowLongPtr(hWnd, nIndex);
+            return new IntPtr(IntGetWindowLong(hWnd, nIndex));
+        }
 
         public static IntPtr SetWindowLong(IntPtr hWnd, int nIndex, IntPtr dwNewLong)
         {
@@ -110,11 +124,21 @@ namespace NoFences.Win32
         public static extern void SetLastError(int dwErrorCode);
         #endregion
 
-        //allows the context menu to be in dark mode (1), or force dark mode (2)
-        [DllImport("uxtheme.dll", EntryPoint = "#135", SetLastError = true, CharSet = CharSet.Unicode)]
-        public static extern int SetPreferredAppMode(int preferredAppMode);
+    //allows the context menu to be in dark mode (1), or force dark mode (2)
+    [DllImport("uxtheme.dll", EntryPoint = "#135", SetLastError = true, CharSet = CharSet.Unicode)]
+    public static extern int SetPreferredAppMode(int preferredAppMode);
 
-        public static void HideFromAltTab(IntPtr Handle)
+    // Rounds or un-rounds the window corners (Windows 11 only, DWMWCP_DONOTROUND/DWMWCP_ROUND)
+    public static void SetRoundedCorners(IntPtr handle, bool rounded)
+    {
+        if (Environment.OSVersion.Version.Build < 22000)
+            return;
+
+        int preference = rounded ? DWMWCP_ROUND : DWMWCP_DONOTROUND;
+        DropShadow.DwmSetWindowAttribute(handle, DWMWA_WINDOW_CORNER_PREFERENCE, ref preference, 4);
+    }
+
+    public static void HideFromAltTab(IntPtr Handle)
         {
             SetWindowPos(Handle, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE);
             int exStyle = (int)GetWindowLong(Handle, (int)GetWindowLongFields.GWL_EXSTYLE);
