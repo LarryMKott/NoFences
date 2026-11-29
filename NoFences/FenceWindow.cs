@@ -371,7 +371,7 @@ namespace NoFences
             selfDropHandled = false;
             var data = new DataObject();
             data.SetData(DataFormats.FileDrop, new[] { path });
-            data.SetData(“NoFencesItemId”, fenceInfo.Id.ToString());
+            data.SetData("NoFencesItemId", fenceInfo.Id.ToString());
             DragDropEffects effect = DoDragDrop(data, DragDropEffects.All);
 
             // 目标接受为“移动”且源是普通围栏时，从源围栏移除条目；
