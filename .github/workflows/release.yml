@@ -1,0 +1,76 @@
+name: 发布 Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 配置 MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: 编译解决方案
+        run: msbuild NoFences.sln /m /nologo /v:m /p:Configuration=Release "/p:Platform=Any CPU"
+
+      - name: 冒烟检查产物
+        shell: pwsh
+        run: |
+          $exe = "out/Release/NoFences.exe"
+          if (-not (Test-Path $exe)) { throw "未找到 $exe" }
+          $info = (Get-Item $exe).VersionInfo
+          Write-Output "构建完成：$exe ($($info.FileVersion))"
+
+      - name: 提取版本号
+        id: version
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF -like "refs/tags/v*") {
+            $version = $env:GITHUB_REF -replace 'refs/tags/v', ''
+          } else {
+            $version = "dev-" + (Get-Date -Format "yyyyMMdd-HHmmss")
+          }
+          Write-Output "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: 打包 zip
+        shell: pwsh
+        run: |
+          $staging = "staging/NoFences"
+          New-Item -ItemType Directory -Force -Path $staging | Out-Null
+          Copy-Item "out/Release/NoFences.exe" $staging
+          Copy-Item "out/Release/NoFences.exe.config" $staging -ErrorAction SilentlyContinue
+          $zipName = "NoFences-$($env:RELEASE_VERSION).zip"
+          Compress-Archive -Path "$staging/*" -DestinationPath $zipName
+          Write-Output "zipName=$zipName" >> $env:GITHUB_ENV
+        env:
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+
+      - name: 发布 Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: NoFences ${{ steps.version.outputs.version }}
+          body: |
+            ## NoFences ${{ steps.version.outputs.version }}
+
+            Windows 11 桌面文件分区整理工具。
+
+            ### 安装
+            1. 下载下方 `NoFences-${{ steps.version.outputs.version }}.zip` 并解压
+            2. 运行 `NoFences.exe`（需要 .NET Framework 4.8，Windows 10/11 自带）
+
+            首次启动会在桌面创建默认围栏，托盘图标提供全部设置入口。
+          draft: false
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          files: |
+            ${{ env.zipName }}
+          fail_on_unmatched_files: true
