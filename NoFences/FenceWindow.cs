@@ -495,6 +495,10 @@ namespace NoFences
 
         private void FenceWindow_FormClosed(object sender, FormClosedEventArgs e)
         {
+            // 退出前冲刷节流中的位置/尺寸保存
+            throttledMove.Flush();
+            throttledResize.Flush();
+
             if (Application.OpenForms.Count == 0)
                 Application.Exit();
         }
