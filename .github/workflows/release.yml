@@ -48,6 +48,16 @@ jobs:
           New-Item -ItemType Directory -Force -Path $staging | Out-Null
           Copy-Item "out/Release/NoFences.exe" $staging
           Copy-Item "out/Release/NoFences.exe.config" $staging -ErrorAction SilentlyContinue
+          # 本地化资源（zh-CN、cs 等附属 DLL）随主程序一起分发，缺失会导致界面回退英文
+          Copy-Item "out/Release/*/NoFences.resources.dll" $staging -Recurse -ErrorAction SilentlyContinue
+          Get-ChildItem "out/Release" -Directory | ForEach-Object {
+            $culture = $_.Name
+            if (Test-Path "$($_.FullName)/NoFences.resources.dll") {
+              New-Item -ItemType Directory -Force -Path "$staging/$culture" | Out-Null
+              Copy-Item "$($_.FullName)/NoFences.resources.dll" "$staging/$culture/"
+              Write-Output "打包语言资源: $culture"
+            }
+          }
           $zipName = "NoFences-$($env:RELEASE_VERSION).zip"
           Compress-Archive -Path "$staging/*" -DestinationPath $zipName
           Write-Output "zipName=$zipName" >> $env:GITHUB_ENV
