@@ -29,6 +29,8 @@ jobs:
           if (-not (Test-Path $exe)) { throw "未找到 $exe" }
           $info = (Get-Item $exe).VersionInfo
           Write-Output "构建完成：$exe ($($info.FileVersion))"
+          # 语言资源必须存在，否则界面回退英文
+          if (-not (Test-Path "out/Release/zh-CN/NoFences.resources.dll")) { throw "缺失中文资源 zh-CN/NoFences.resources.dll" }
 
       - name: 提取版本号
         id: version
@@ -41,7 +43,7 @@ jobs:
           }
           Write-Output "version=$version" >> $env:GITHUB_OUTPUT
 
-      - name: 打包 zip
+      - name: 打包便携版 zip
         shell: pwsh
         run: |
           $staging = "staging/NoFences"
@@ -49,7 +51,6 @@ jobs:
           Copy-Item "out/Release/NoFences.exe" $staging
           Copy-Item "out/Release/NoFences.exe.config" $staging -ErrorAction SilentlyContinue
           # 本地化资源（zh-CN、cs 等附属 DLL）随主程序一起分发，缺失会导致界面回退英文
-          Copy-Item "out/Release/*/NoFences.resources.dll" $staging -Recurse -ErrorAction SilentlyContinue
           Get-ChildItem "out/Release" -Directory | ForEach-Object {
             $culture = $_.Name
             if (Test-Path "$($_.FullName)/NoFences.resources.dll") {
@@ -58,11 +59,27 @@ jobs:
               Write-Output "打包语言资源: $culture"
             }
           }
-          $zipName = "NoFences-$($env:RELEASE_VERSION).zip"
+          $zipName = "NoFences-$($env:RELEASE_VERSION)-portable.zip"
           Compress-Archive -Path "$staging/*" -DestinationPath $zipName
           Write-Output "zipName=$zipName" >> $env:GITHUB_ENV
         env:
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
+
+      - name: 安装 Inno Setup
+        run: choco install innosetup -y --no-progress
+
+      - name: 编译安装包
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { $iscc = "${env:ProgramFiles}\Inno Setup 6\ISCC.exe" }
+          if (-not (Test-Path $iscc)) { throw "未找到 ISCC.exe" }
+          $env:RELEASE_VERSION = "${{ steps.version.outputs.version }}"
+          & $iscc installer.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup 编译失败" }
+          $setup = "installer/NoFences-$($env:RELEASE_VERSION)-setup.exe"
+          if (-not (Test-Path $setup)) { throw "未找到安装包 $setup" }
+          Write-Output "setup=$setup" >> $env:GITHUB_ENV
 
       - name: 发布 Release
         uses: softprops/action-gh-release@v2
@@ -74,13 +91,16 @@ jobs:
 
             Windows 11 桌面文件分区整理工具。
 
-            ### 安装
-            1. 下载下方 `NoFences-${{ steps.version.outputs.version }}.zip` 并解压
-            2. 运行 `NoFences.exe`（需要 .NET Framework 4.8，Windows 10/11 自带）
+            ### 下载
+            - **`NoFences-${{ steps.version.outputs.version }}-portable.zip`** — 便携版：解压即用，不写注册表
+            - **`NoFences-${{ steps.version.outputs.version }}-setup.exe`** — 安装版：安装向导 + 可选开机自启动 + 卸载器
 
+            ### 安装
+            需要 .NET Framework 4.8（Windows 10/11 自带）。
             首次启动会在桌面创建默认围栏，托盘图标提供全部设置入口。
           draft: false
           prerelease: ${{ contains(github.ref_name, '-') }}
           files: |
             ${{ env.zipName }}
+            ${{ env.setup }}
           fail_on_unmatched_files: true
