@@ -11,7 +11,8 @@ namespace NoFences.Win32
     {
         public const int WM_HOTKEY = 0x0312;
         public const int WM_APP_COMMAND = 0x8000;   // WM_APP：DesktopInteraction 投递的命令
-        private const int HotkeyId = 0xB00F;
+        public const int ShowHideHotkeyId = 1;      // 显示/隐藏全部围栏
+        public const int PeekHotkeyId = 2;          // Peek 置顶预览
 
         private const uint MOD_ALT = 0x1;
         private const uint MOD_CONTROL = 0x2;
@@ -29,32 +30,33 @@ namespace NoFences.Win32
 
         public event EventHandler HotkeyPressed;
 
+        public event EventHandler PeekPressed;
+
         /// <summary>UI 线程命令（1=切换围栏，2=框选建栏），由 DesktopInteraction 投递。</summary>
         public event Action<int> CommandReceived;
-
-        private bool registered;
 
         public HotkeyWindow()
         {
             CreateHandle(new CreateParams());
         }
 
-        /// <summary>注册 "Ctrl+Alt+F" 形式的全局热键；被占用等失败情形返回 false。</summary>
-        public bool Register(string hotkey)
+        /// <summary>
+        /// 注册 "Ctrl+Alt+F" 形式的全局热键；被占用等失败情形返回 false。
+        /// id 取 ShowHideHotkeyId / PeekHotkeyId。
+        /// </summary>
+        public bool Register(int id, string hotkey)
         {
             uint modifiers;
             uint key;
             if (!TryParse(hotkey, out modifiers, out key))
                 return false;
-            registered = RegisterHotKey(Handle, HotkeyId, modifiers, key);
-            return registered;
+            return RegisterHotKey(Handle, id, modifiers, key);
         }
 
         public void Unregister()
         {
-            if (registered)
-                UnregisterHotKey(Handle, HotkeyId);
-            registered = false;
+            UnregisterHotKey(Handle, ShowHideHotkeyId);
+            UnregisterHotKey(Handle, PeekHotkeyId);
         }
 
         /// <summary>向消息窗口投递一条命令（UI 线程稍后处理）。</summary>
@@ -65,10 +67,12 @@ namespace NoFences.Win32
 
         protected override void WndProc(ref Message m)
         {
-            if (m.Msg == WM_HOTKEY && m.WParam.ToInt32() == HotkeyId)
+            if (m.Msg == WM_HOTKEY)
             {
-                if (HotkeyPressed != null)
+                if (m.WParam.ToInt32() == ShowHideHotkeyId && HotkeyPressed != null)
                     HotkeyPressed(this, EventArgs.Empty);
+                else if (m.WParam.ToInt32() == PeekHotkeyId && PeekPressed != null)
+                    PeekPressed(this, EventArgs.Empty);
                 return;
             }
             if (m.Msg == WM_APP_COMMAND)

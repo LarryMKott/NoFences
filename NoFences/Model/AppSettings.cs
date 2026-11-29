@@ -20,6 +20,9 @@ namespace NoFences.Model
         /// <summary>显示/隐藏全部围栏的全局热键，如 "Ctrl+Alt+F"。</summary>
         public string ShowHideHotkey { get; set; }
 
+        /// <summary>Peek 热键（临时置顶显示围栏），如 "Ctrl+Alt+Space"。</summary>
+        public string PeekHotkey { get; set; }
+
         /// <summary>双击桌面空白处切换围栏显示。</summary>
         public bool QuickHideOnDesktopDoubleClick { get; set; } = true;
 
@@ -71,6 +74,8 @@ namespace NoFences.Model
                 Instance.Language = "auto";
             if (Instance.ShowHideHotkey == null)
                 Instance.ShowHideHotkey = "Ctrl+Alt+F";
+            if (Instance.PeekHotkey == null)
+                Instance.PeekHotkey = "Ctrl+Alt+Space";
             if (Instance.Backdrop == null)
                 Instance.Backdrop = "blur";
         }

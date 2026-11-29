@@ -171,4 +171,7 @@
   <data name="TabDefaultName" xml:space="preserve">
     <value>标签页</value>
   </data>
+  <data name="PeekItem" xml:space="preserve">
+    <value>Peek 预览围栏</value>
+  </data>
 </root>

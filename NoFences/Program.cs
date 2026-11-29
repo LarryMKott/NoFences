@@ -3,6 +3,7 @@ using NoFences.Properties;
 using NoFences.Util;
 using NoFences.Win32;
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Threading;
 using System.Windows.Forms;
@@ -67,7 +68,9 @@ namespace NoFences
 
                     hotkeyWindow = new HotkeyWindow();
                     hotkeyWindow.HotkeyPressed += delegate { ToggleAllFences(); };
-                    hotkeyWindow.Register(AppSettings.Instance.ShowHideHotkey);
+                    hotkeyWindow.PeekPressed += delegate { TogglePeek(); };
+                    hotkeyWindow.Register(HotkeyWindow.ShowHideHotkeyId, AppSettings.Instance.ShowHideHotkey);
+                    hotkeyWindow.Register(HotkeyWindow.PeekHotkeyId, AppSettings.Instance.PeekHotkey);
                     hotkeyWindow.CommandReceived += delegate(int command)
                     {
                         if (command == DesktopInteraction.CommandToggleFences)
@@ -110,6 +113,9 @@ namespace NoFences
 
             trayToggleButton = new ToolStripMenuItem(Resources.TrayHideAll);
             trayToggleButton.Click += delegate { ToggleAllFences(); };
+
+            var peekItem = new ToolStripMenuItem(Resources.PeekItem);
+            peekItem.Click += delegate { TogglePeek(); };
 
             var quickHideItem = new ToolStripMenuItem(Resources.QuickHideToggle) { CheckOnClick = true, Checked = AppSettings.Instance.QuickHideOnDesktopDoubleClick };
             quickHideItem.Click += delegate
@@ -184,6 +190,7 @@ namespace NoFences
             trayMenu.Items.AddRange(new ToolStripItem[]
             {
                 trayToggleButton,
+                peekItem,
                 new ToolStripSeparator(),
                 quickHideItem,
                 dragCreateItem,
@@ -307,6 +314,41 @@ namespace NoFences
                     fence.Hide();
                 else
                     fence.Show();
+            }
+        }
+
+        private static readonly List<Form> fencesHiddenBeforePeek = new List<Form>();
+        private static bool peekActive;
+
+        // Peek：把全部围栏临时置顶到普通窗口之上，再次触发恢复原层级与隐藏状态
+        private static void TogglePeek()
+        {
+            peekActive = !peekActive;
+            foreach (Form form in Application.OpenForms)
+            {
+                FenceWindow fence = form as FenceWindow;
+                if (fence == null)
+                    continue;
+                if (peekActive)
+                {
+                    if (!fence.Visible)
+                    {
+                        fencesHiddenBeforePeek.Add(fence);
+                        fence.Show();
+                    }
+                    WindowUtil.SetTopmost(fence.Handle, true);
+                }
+                else
+                {
+                    WindowUtil.SetTopmost(fence.Handle, false);
+                }
+            }
+            if (!peekActive)
+            {
+                foreach (Form fence in fencesHiddenBeforePeek)
+                    if (!fence.IsDisposed)
+                        fence.Hide();
+                fencesHiddenBeforePeek.Clear();
             }
         }
 

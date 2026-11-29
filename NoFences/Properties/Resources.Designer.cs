@@ -536,5 +536,14 @@ namespace NoFences.Properties {
                 return ResourceManager.GetString("TabDefaultName", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Peek fences.
+        /// </summary>
+        internal static string PeekItem {
+            get {
+                return ResourceManager.GetString("PeekItem", resourceCulture);
+            }
+        }
     }
 }

@@ -273,4 +273,7 @@
   <data name="TabDefaultName" xml:space="preserve">
     <value>Tab</value>
   </data>
+  <data name="PeekItem" xml:space="preserve">
+    <value>Peek fences</value>
+  </data>
 </root>
