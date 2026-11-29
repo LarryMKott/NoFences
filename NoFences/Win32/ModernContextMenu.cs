@@ -15,7 +15,11 @@ namespace NoFences.Win32
     public static class ModernContextMenu
     {
         // 上一次显示的外壳菜单：仅保留一个存活实例，显示新菜单时释放旧的
+        // （连同其绑定的 IContextMenu COM 对象一起释放——菜单项的 Click 闭包
+        // 引用该 COM 对象执行命令，绝不能在 TryShow 返回时提前 ReleaseComObject，
+        // 否则点击菜单项时 RCW 已分离抛 InvalidComObjectException）
         private static ContextMenuStrip lastContextMenu;
+        private static ShellMenuInterop.IContextMenu lastContextMenuCOM;
 
         public static bool TryShow(string[] paths, Point screenPoint, bool extendedVerbs)
         {
@@ -28,26 +32,26 @@ namespace NoFences.Win32
             if (paths == null || paths.Length == 0)
                 return false;
 
-            ShellMenuInterop.IContextMenu contextMenu = null;
             try
             {
-                contextMenu = ShellMenuInterop.BindContextMenu(paths);
+                ShellMenuInterop.IContextMenu contextMenu = ShellMenuInterop.BindContextMenu(paths);
                 ShellMenuInterop.ShellMenuItemModel[] items = ShellMenuInterop.QueryMenuItems(contextMenu, paths, extendedVerbs);
                 if (items == null || items.Length == 0)
+                {
+                    ReleaseContextMenu(contextMenu);
                     return false;
+                }
 
                 string workingDirectory = Path.GetDirectoryName(paths[0]);
-                // 注意：Show 是异步的，菜单必须在显示期间保持存活——
+                // 注意：Show 是异步的，菜单与其 COM 对象必须在显示期间保持存活——
                 // 若用 using 立即 Dispose，菜单窗口刚显示即被销毁（右键菜单无法弹出的根因）；
                 // 也不能在 Closed 事件里 Dispose（激活切换时 WinForms 内部仍会访问它导致
                 // ObjectDisposedException 崩溃），因此在显示新菜单时释放上一个
-                if (lastContextMenu != null)
-                {
-                    try { lastContextMenu.Dispose(); } catch { }
-                }
+                ReleaseLastMenu();
                 ContextMenuStrip menu = BuildMenu(items, contextMenu, workingDirectory, screenPoint);
                 ModernMenuTheme.Apply(menu);
                 lastContextMenu = menu;
+                lastContextMenuCOM = contextMenu;
                 if (owner != null)
                     // 带所有者显示，菜单不会被系统立即关闭；Show(Control, Point) 的
                     // 坐标是相对 owner 客户区的，需把屏幕坐标换算过去
@@ -60,10 +64,27 @@ namespace NoFences.Win32
             {
                 return false;
             }
-            finally
+        }
+
+        private static void ReleaseLastMenu()
+        {
+            if (lastContextMenu != null)
             {
-                if (contextMenu != null && Marshal.IsComObject(contextMenu))
-                    Marshal.ReleaseComObject(contextMenu);
+                try { lastContextMenu.Dispose(); } catch { }
+                lastContextMenu = null;
+            }
+            if (lastContextMenuCOM != null)
+            {
+                ReleaseContextMenu(lastContextMenuCOM);
+                lastContextMenuCOM = null;
+            }
+        }
+
+        private static void ReleaseContextMenu(ShellMenuInterop.IContextMenu contextMenu)
+        {
+            if (contextMenu != null && Marshal.IsComObject(contextMenu))
+            {
+                try { Marshal.ReleaseComObject(contextMenu); } catch { }
             }
         }
 
