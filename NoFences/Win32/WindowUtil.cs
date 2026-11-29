@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Runtime.InteropServices;
+using System.Text;
 
 namespace NoFences.Win32
 {
@@ -128,7 +129,23 @@ namespace NoFences.Win32
     [DllImport("uxtheme.dll", EntryPoint = "#135", SetLastError = true, CharSet = CharSet.Unicode)]
     public static extern int SetPreferredAppMode(int preferredAppMode);
 
-    // 圆角/取消圆角窗口（仅 Windows 11，DWMWCP_ROUND / DWMWCP_DONOTROUND）
+        [DllImport("user32.dll")]
+        public static extern IntPtr GetForegroundWindow();
+
+        [DllImport("user32.dll")]
+        public static extern IntPtr GetShellWindow();
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
+
+        public static string GetWindowClassName(IntPtr hWnd)
+        {
+            var sb = new StringBuilder(64);
+            GetClassName(hWnd, sb, 64);
+            return sb.ToString();
+        }
+
+        // 圆角/取消圆角窗口（仅 Windows 11，DWMWCP_ROUND / DWMWCP_DONOTROUND）
     public static void SetRoundedCorners(IntPtr handle, bool rounded)
     {
         if (Environment.OSVersion.Version.Build < 22000)

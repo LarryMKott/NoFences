@@ -231,4 +231,7 @@
   <data name="DragCreateFence" xml:space="preserve">
     <value>Drag on desktop to create fence</value>
   </data>
+  <data name="PrivacyModeItem" xml:space="preserve">
+    <value>Privacy mode</value>
+  </data>
 </root>

@@ -129,4 +129,7 @@
   <data name="DragCreateFence" xml:space="preserve">
     <value>桌面拖拽创建围栏</value>
   </data>
+  <data name="PrivacyModeItem" xml:space="preserve">
+    <value>隐私模式</value>
+  </data>
 </root>

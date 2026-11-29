@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.IO;
 using System.Windows.Forms;
 using static NoFences.Win32.WindowUtil;
@@ -429,24 +430,31 @@ namespace NoFences
             e.Graphics.DrawString(Text, titleFont, new SolidBrush(titleColor), new PointF(Width / 2, titleOffset), new StringFormat { Alignment = StringAlignment.Center });
             e.Graphics.FillRectangle(new SolidBrush(Color.FromArgb(50, Color.Black)), new RectangleF(0, 0, Width, titleHeight));
 
-            // 条目
+            // 条目（隐私模式以占位块遮罩内容）
             var x = itemPadding;
             var y = itemPadding;
             scrollHeight = 0;
             e.Graphics.Clip = new Region(new Rectangle(0, titleHeight, Width, Height - titleHeight));
-            foreach (var entry in GetDisplayEntries())
+            if (Program.PrivacyMasked)
             {
-                RenderEntry(e.Graphics, entry, x, y + titleHeight - scrollOffset);
-
-                var itemBottom = y + itemHeight;
-                if (itemBottom > scrollHeight)
-                    scrollHeight = itemBottom;
-
-                x += itemWidth + itemPadding;
-                if (x + itemWidth > Width)
+                DrawPrivacyPlaceholders(e.Graphics);
+            }
+            else
+            {
+                foreach (var entry in GetDisplayEntries())
                 {
-                    x = itemPadding;
-                    y += itemHeight + itemPadding;
+                    RenderEntry(e.Graphics, entry, x, y + titleHeight - scrollOffset);
+
+                    var itemBottom = y + itemHeight;
+                    if (itemBottom > scrollHeight)
+                        scrollHeight = itemBottom;
+
+                    x += itemWidth + itemPadding;
+                    if (x + itemWidth > Width)
+                    {
+                        x = itemPadding;
+                        y += itemHeight + itemPadding;
+                    }
                 }
             }
 
@@ -1106,6 +1114,39 @@ namespace NoFences
         private void ThumbnailProvider_IconThumbnailLoaded(object sender, EventArgs e)
         {
             Invalidate();
+        }
+
+        // 隐私模式：用低对比圆角占位块替代真实条目
+        private void DrawPrivacyPlaceholders(Graphics g)
+        {
+            int rowHeight = itemHeight + itemPadding;
+            int rows = Math.Max(1, (Height - titleHeight) / rowHeight);
+            int columns = Math.Max(1, Width / (itemWidth + itemPadding));
+            int index = 0;
+            for (int row = 0; row < rows; row++)
+            {
+                for (int col = 0; col < columns; col++)
+                {
+                    int width = itemWidth - (index % 3) * (itemWidth / 6);   // 交错宽度模拟条目排布
+                    var rect = new Rectangle(itemPadding + col * (itemWidth + itemPadding), titleHeight + itemPadding + row * rowHeight, width, iconSize + textHeight / 2);
+                    using (GraphicsPath path = RoundedRect(rect, 4))
+                    using (SolidBrush brush = new SolidBrush(Color.FromArgb(28, Color.White)))
+                        g.FillPath(brush, path);
+                    index++;
+                }
+            }
+        }
+
+        private static GraphicsPath RoundedRect(Rectangle rect, int radius)
+        {
+            var path = new GraphicsPath();
+            int d = radius * 2;
+            path.AddArc(rect.X, rect.Y, d, d, 180, 90);
+            path.AddArc(rect.Right - d, rect.Y, d, d, 270, 90);
+            path.AddArc(rect.Right - d, rect.Bottom - d, d, d, 0, 90);
+            path.AddArc(rect.X, rect.Bottom - d, d, d, 90, 90);
+            path.CloseFigure();
+            return path;
         }
 
         private bool ItemExists(string path)

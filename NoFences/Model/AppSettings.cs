@@ -26,6 +26,9 @@ namespace NoFences.Model
         /// <summary>桌面空白处拖拽矩形创建围栏。</summary>
         public bool DragCreateFenceOnDesktop { get; set; }
 
+        /// <summary>隐私模式：桌面未激活时遮罩围栏内容。</summary>
+        public bool PrivacyMode { get; set; }
+
         private static string SettingsPath
         {
             get

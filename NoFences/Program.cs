@@ -15,6 +15,14 @@ namespace NoFences
         private static ToolStripMenuItem trayToggleButton;
         private static ToolStripMenuItem trayAutoStartItem;
         private static HotkeyWindow hotkeyWindow;
+        private static System.Windows.Forms.Timer privacyTimer;
+        private static bool privacyMasked;
+
+        /// <summary>隐私遮罩是否生效（FenceWindow 绘制时读取）。</summary>
+        public static bool PrivacyMasked
+        {
+            get { return privacyMasked; }
+        }
 
         /// <summary>
         /// The main entry point for the application.
@@ -55,6 +63,7 @@ namespace NoFences
                         FenceManager.Instance.CreateFence(Resources.FirstFenceName);
 
                     CreateTrayIcon();
+                    StartPrivacyMonitor();
 
                     hotkeyWindow = new HotkeyWindow();
                     hotkeyWindow.HotkeyPressed += delegate { ToggleAllFences(); };
@@ -116,6 +125,14 @@ namespace NoFences
                 AppSettings.Instance.Save();
             };
 
+            var privacyItem = new ToolStripMenuItem(Resources.PrivacyModeItem) { CheckOnClick = true, Checked = AppSettings.Instance.PrivacyMode };
+            privacyItem.Click += delegate
+            {
+                AppSettings.Instance.PrivacyMode = privacyItem.Checked;
+                AppSettings.Instance.Save();
+                UpdatePrivacyState();
+            };
+
             trayAutoStartItem = new ToolStripMenuItem(Resources.TrayAutoStart) { CheckOnClick = true };
             trayAutoStartItem.Click += delegate { AutoStartUtil.SetEnabled(trayAutoStartItem.Checked); };
 
@@ -128,6 +145,7 @@ namespace NoFences
                 new ToolStripSeparator(),
                 quickHideItem,
                 dragCreateItem,
+                privacyItem,
                 new ToolStripSeparator(),
                 trayAutoStartItem,
                 new ToolStripSeparator(),
@@ -139,6 +157,7 @@ namespace NoFences
                 trayAutoStartItem.Checked = AutoStartUtil.IsEnabled();
                 quickHideItem.Checked = AppSettings.Instance.QuickHideOnDesktopDoubleClick;
                 dragCreateItem.Checked = AppSettings.Instance.DragCreateFenceOnDesktop;
+                privacyItem.Checked = AppSettings.Instance.PrivacyMode;
             };
 
             trayIcon = new NotifyIcon
@@ -162,6 +181,42 @@ namespace NoFences
                     return true;
             return false;
         }
+
+        #region 隐私模式
+
+        private static void StartPrivacyMonitor()
+        {
+            privacyTimer = new System.Windows.Forms.Timer { Interval = 500 };
+            privacyTimer.Tick += delegate { UpdatePrivacyState(); };
+            privacyTimer.Start();
+            UpdatePrivacyState();
+        }
+
+        private static void UpdatePrivacyState()
+        {
+            bool masked = false;
+            if (AppSettings.Instance.PrivacyMode)
+            {
+                // 前台窗口不属于桌面时进入遮罩态
+                IntPtr foreground = WindowUtil.GetForegroundWindow();
+                string className = WindowUtil.GetWindowClassName(foreground);
+                bool desktopActive = foreground == WindowUtil.GetShellWindow() ||
+                    className == "Progman" || className == "WorkerW" ||
+                    className == "SysListView32" || className == "SHELLDLL_DefView";
+                masked = !desktopActive;
+            }
+            if (masked == privacyMasked)
+                return;
+            privacyMasked = masked;
+            foreach (Form form in Application.OpenForms)
+            {
+                FenceWindow fence = form as FenceWindow;
+                if (fence != null)
+                    fence.Refresh();
+            }
+        }
+
+        #endregion
 
         // 全局切换所有围栏的可见性（托盘与热键共用）
         private static void ToggleAllFences()

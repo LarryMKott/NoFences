@@ -410,5 +410,14 @@ namespace NoFences.Properties {
                 return ResourceManager.GetString("DragCreateFence", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Privacy mode.
+        /// </summary>
+        internal static string PrivacyModeItem {
+            get {
+                return ResourceManager.GetString("PrivacyModeItem", resourceCulture);
+            }
+        }
     }
 }
