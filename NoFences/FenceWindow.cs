@@ -1,8 +1,11 @@
 ﻿using NoFences.Model;
+using NoFences.Properties;
 using NoFences.Util;
 using NoFences.Win32;
 using Peter;
 using System;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Windows.Forms;
@@ -95,6 +98,7 @@ namespace NoFences
 
             InitScale();
             ModernMenuTheme.Apply(appContextMenu);
+            BuildLanguageMenu();
 
             this.MouseWheel += FenceWindow_MouseWheel;
             thumbnailProvider.IconThumbnailLoaded += ThumbnailProvider_IconThumbnailLoaded;
@@ -187,7 +191,7 @@ namespace NoFences
 
         private void exitToolStripMenuItem_Click(object sender, EventArgs e)
         {
-            if (MessageBox.Show(this, "Really remove this fence?", "Remove", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+            if (MessageBox.Show(this, Resources.RemoveConfirm, Resources.RemoveTitle, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
             {
                 FenceManager.Instance.RemoveFence(fenceInfo);
                 Close();
@@ -433,8 +437,62 @@ namespace NoFences
 
         private void newFenceToolStripMenuItem_Click(object sender, EventArgs e)
         {
-            FenceManager.Instance.CreateFence("New fence");
+            FenceManager.Instance.CreateFence(Resources.NewFenceName);
         }
+
+        #region Language menu
+
+        private ToolStripMenuItem languageToolStripMenuItem;
+        private readonly List<ToolStripMenuItem> languageItems = new List<ToolStripMenuItem>();
+
+        // The language setting is applied on startup (CurrentUICulture) and forms read
+        // their localized strings when constructed, so switching needs a restart
+        private void BuildLanguageMenu()
+        {
+            languageToolStripMenuItem = new ToolStripMenuItem(Resources.LanguageMenu);
+
+            AddLanguageItem(Resources.LanguageSystem, "auto");
+            AddLanguageItem("English", "en");
+            AddLanguageItem("简体中文", "zh-CN");
+
+            int index = appContextMenu.Items.IndexOf(toolStripSeparator1);
+            if (index >= 0)
+                appContextMenu.Items.Insert(index, languageToolStripMenuItem);
+            else
+                appContextMenu.Items.Add(languageToolStripMenuItem);
+        }
+
+        private void AddLanguageItem(string label, string language)
+        {
+            var item = new ToolStripMenuItem(label)
+            {
+                Checked = AppSettings.Instance.Language == language
+            };
+            item.Click += delegate
+            {
+                ChangeLanguage(language);
+            };
+            languageItems.Add(item);
+            languageToolStripMenuItem.DropDownItems.Add(item);
+        }
+
+        private void ChangeLanguage(string language)
+        {
+            if (AppSettings.Instance.Language == language)
+                return;
+
+            if (MessageBox.Show(this, Resources.LanguageRestartPrompt, Resources.LanguageRestartTitle,
+                MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                return;
+
+            AppSettings.Instance.Language = language;
+            AppSettings.Instance.Save();
+
+            Process.Start(Application.ExecutablePath);
+            Application.Exit();
+        }
+
+        #endregion
 
         private void FenceWindow_FormClosed(object sender, FormClosedEventArgs e)
         {

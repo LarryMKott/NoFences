@@ -59,5 +59,77 @@ namespace NoFences.Properties {
                 resourceCulture = value;
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to First fence.
+        /// </summary>
+        internal static string FirstFenceName {
+            get {
+                return ResourceManager.GetString("FirstFenceName", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to New fence.
+        /// </summary>
+        internal static string NewFenceName {
+            get {
+                return ResourceManager.GetString("NewFenceName", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Remove.
+        /// </summary>
+        internal static string RemoveTitle {
+            get {
+                return ResourceManager.GetString("RemoveTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Really remove this fence?.
+        /// </summary>
+        internal static string RemoveConfirm {
+            get {
+                return ResourceManager.GetString("RemoveConfirm", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Language.
+        /// </summary>
+        internal static string LanguageMenu {
+            get {
+                return ResourceManager.GetString("LanguageMenu", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Follow system.
+        /// </summary>
+        internal static string LanguageSystem {
+            get {
+                return ResourceManager.GetString("LanguageSystem", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Language.
+        /// </summary>
+        internal static string LanguageRestartTitle {
+            get {
+                return ResourceManager.GetString("LanguageRestartTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The language change will take effect after a restart. Restart now?.
+        /// </summary>
+        internal static string LanguageRestartPrompt {
+            get {
+                return ResourceManager.GetString("LanguageRestartPrompt", resourceCulture);
+            }
+        }
     }
 }
