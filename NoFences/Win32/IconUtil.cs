@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
@@ -53,11 +54,38 @@ namespace NoFences.Win32
         private const uint SIIGBF_BIGGERSIZEOK = 0x1;
         private const uint SIIGBF_ICONONLY = 0x4;
 
+        // Shell 图标缓存：绘制每帧都会取图标，必须避免重复走 Shell 查询
+        private static readonly Dictionary<string, Icon> shellIconCache = new Dictionary<string, Icon>();
+        private const int ShellIconCacheCap = 512;
+
         /// <summary>
         /// 经 Shell 获取文件或文件夹的 DPI 尺寸图标（解析快捷方式并保持主题正确）。
-        /// Shell 无法提供时返回 null，由调用方回退。
+        /// 结果按 路径+尺寸 缓存；Shell 无法提供时返回 null，由调用方回退。
         /// </summary>
         public static Icon GetShellItemIcon(string path, int sizePx)
+        {
+            string key = path.ToLowerInvariant() + "#" + sizePx;
+            lock (shellIconCache)
+            {
+                Icon cached;
+                if (shellIconCache.TryGetValue(key, out cached))
+                    return cached;
+            }
+
+            Icon created = CreateShellItemIcon(path, sizePx);
+            if (created != null)
+            {
+                lock (shellIconCache)
+                {
+                    if (shellIconCache.Count >= ShellIconCacheCap)
+                        shellIconCache.Clear();
+                    shellIconCache[key] = created;
+                }
+            }
+            return created;
+        }
+
+        private static Icon CreateShellItemIcon(string path, int sizePx)
         {
             try
             {

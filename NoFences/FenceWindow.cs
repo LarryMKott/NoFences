@@ -352,6 +352,8 @@ namespace NoFences
             }
         }
 
+        private Point lastMouseMovePaint;
+
         private void FenceWindow_MouseMove(object sender, MouseEventArgs e)
         {
             // 按住条目移动超过系统拖拽阈值时启动 OLE 拖放
@@ -362,7 +364,13 @@ namespace NoFences
                 dragStarted = true;
                 StartItemDrag();
             }
-            Refresh();
+
+            // 悬停高亮的整帧重绘按距离量化，避免鼠标每动一像素就重绘一次
+            if (Math.Abs(e.X - lastMouseMovePaint.X) > 3 || Math.Abs(e.Y - lastMouseMovePaint.Y) > 3)
+            {
+                lastMouseMovePaint = e.Location;
+                Refresh();
+            }
         }
 
         // 以 OLE 拖放把条目拖出：目标可以是桌面/资源管理器（真实文件操作）或其它围栏
