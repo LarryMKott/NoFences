@@ -234,4 +234,13 @@
   <data name="PrivacyModeItem" xml:space="preserve">
     <value>Privacy mode</value>
   </data>
+  <data name="BackdropMenu" xml:space="preserve">
+    <value>Background material</value>
+  </data>
+  <data name="BackdropBlur" xml:space="preserve">
+    <value>Blur</value>
+  </data>
+  <data name="BackdropMica" xml:space="preserve">
+    <value>Mica</value>
+  </data>
 </root>

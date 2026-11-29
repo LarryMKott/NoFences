@@ -132,4 +132,13 @@
   <data name="PrivacyModeItem" xml:space="preserve">
     <value>隐私模式</value>
   </data>
+  <data name="BackdropMenu" xml:space="preserve">
+    <value>背景材质</value>
+  </data>
+  <data name="BackdropBlur" xml:space="preserve">
+    <value>模糊</value>
+  </data>
+  <data name="BackdropMica" xml:space="preserve">
+    <value>Mica</value>
+  </data>
 </root>

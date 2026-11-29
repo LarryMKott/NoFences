@@ -133,6 +133,14 @@ namespace NoFences
                 UpdatePrivacyState();
             };
 
+            var backdropMenu = new ToolStripMenuItem(Resources.BackdropMenu);
+            var blurItem = new ToolStripMenuItem(Resources.BackdropBlur);
+            var micaItem = new ToolStripMenuItem(Resources.BackdropMica);
+            blurItem.Click += delegate { SetBackdrop("blur"); };
+            micaItem.Click += delegate { SetBackdrop("mica"); };
+            backdropMenu.DropDownItems.Add(blurItem);
+            backdropMenu.DropDownItems.Add(micaItem);
+
             trayAutoStartItem = new ToolStripMenuItem(Resources.TrayAutoStart) { CheckOnClick = true };
             trayAutoStartItem.Click += delegate { AutoStartUtil.SetEnabled(trayAutoStartItem.Checked); };
 
@@ -146,6 +154,7 @@ namespace NoFences
                 quickHideItem,
                 dragCreateItem,
                 privacyItem,
+                backdropMenu,
                 new ToolStripSeparator(),
                 trayAutoStartItem,
                 new ToolStripSeparator(),
@@ -158,6 +167,8 @@ namespace NoFences
                 quickHideItem.Checked = AppSettings.Instance.QuickHideOnDesktopDoubleClick;
                 dragCreateItem.Checked = AppSettings.Instance.DragCreateFenceOnDesktop;
                 privacyItem.Checked = AppSettings.Instance.PrivacyMode;
+                blurItem.Checked = !MicaEnabled();
+                micaItem.Checked = MicaEnabled();
             };
 
             trayIcon = new NotifyIcon
@@ -172,6 +183,27 @@ namespace NoFences
                 if (e.Button == MouseButtons.Left)
                     ToggleAllFences();
             };
+        }
+
+        private static bool MicaEnabled()
+        {
+            return WindowUtil.IsMicaMaterial(AppSettings.Instance.Backdrop);
+        }
+
+        // 切换背景材质并立即作用于所有围栏
+        private static void SetBackdrop(string backdrop)
+        {
+            AppSettings.Instance.Backdrop = backdrop;
+            AppSettings.Instance.Save();
+            foreach (Form form in Application.OpenForms)
+            {
+                FenceWindow fence = form as FenceWindow;
+                if (fence != null)
+                {
+                    WindowUtil.ApplyBackdrop(fence.Handle, backdrop);
+                    fence.Refresh();
+                }
+            }
         }
 
         private static bool AnyFenceVisible()

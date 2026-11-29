@@ -29,6 +29,9 @@ namespace NoFences.Model
         /// <summary>隐私模式：桌面未激活时遮罩围栏内容。</summary>
         public bool PrivacyMode { get; set; }
 
+        /// <summary>背景材质："blur"（默认）或 "mica"。</summary>
+        public string Backdrop { get; set; }
+
         private static string SettingsPath
         {
             get
@@ -62,6 +65,8 @@ namespace NoFences.Model
                 Instance.Language = "auto";
             if (Instance.ShowHideHotkey == null)
                 Instance.ShowHideHotkey = "Ctrl+Alt+F";
+            if (Instance.Backdrop == null)
+                Instance.Backdrop = "blur";
         }
 
         public void Save()

@@ -98,8 +98,9 @@ namespace NoFences
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
-            // Windows 11 下保持围栏方角，并按真实显示器 DPI 重新缩放
+            // Windows 11 下保持围栏方角，应用背景材质，并按真实显示器 DPI 重新缩放
             WindowUtil.SetRoundedCorners(Handle, false);
+            WindowUtil.ApplyBackdrop(Handle, AppSettings.Instance.Backdrop);
             InitScale();
         }
 
@@ -107,8 +108,7 @@ namespace NoFences
         {
             InitializeComponent();
             DropShadow.ApplyShadows(this);
-            BlurUtil.EnableBlur(Handle);
-            WindowUtil.HideFromAltTab(Handle);
+            WindowUtil.HideFromAltTab(Handle);   // 句柄在此首次创建，OnHandleCreated 会应用背景材质
             DesktopUtil.GlueToDesktop(Handle);
             //DesktopUtil.PreventMinimize(Handle);
             logicalTitleHeight = (fenceInfo.TitleHeight < 16 || fenceInfo.TitleHeight > 100) ? 35 : fenceInfo.TitleHeight;
@@ -420,13 +420,27 @@ namespace NoFences
             e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
 
             // 背景
-            int backAlpha = fenceInfo.BackgroundOpacity;
-            if (backAlpha < 0) backAlpha = 0;
-            if (backAlpha > 255) backAlpha = 255;
-            e.Graphics.FillRectangle(new SolidBrush(Color.FromArgb(backAlpha, Color.Black)), ClientRectangle);
+            bool mica = WindowUtil.IsMicaMaterial(AppSettings.Instance.Backdrop);
+            if (mica)
+            {
+                // 系统材质自带底色，仅叠加极淡的黑色保持条目可读
+                e.Graphics.FillRectangle(new SolidBrush(Color.FromArgb(40, Color.Black)), ClientRectangle);
+            }
+            else
+            {
+                int backAlpha = fenceInfo.BackgroundOpacity;
+                if (backAlpha < 0) backAlpha = 0;
+                if (backAlpha > 255) backAlpha = 255;
+                e.Graphics.FillRectangle(new SolidBrush(Color.FromArgb(backAlpha, Color.Black)), ClientRectangle);
+            }
 
             // 标题
-            Color titleColor = fenceInfo.TitleColorArgb == 0 ? Color.White : Color.FromArgb(fenceInfo.TitleColorArgb);
+            bool lightText = !mica || ModernMenuTheme.IsDark;
+            Color titleColor;
+            if (fenceInfo.TitleColorArgb != 0)
+                titleColor = Color.FromArgb(fenceInfo.TitleColorArgb);
+            else
+                titleColor = lightText ? Color.White : Color.FromArgb(27, 27, 27);
             e.Graphics.DrawString(Text, titleFont, new SolidBrush(titleColor), new PointF(Width / 2, titleOffset), new StringFormat { Alignment = StringAlignment.Center });
             e.Graphics.FillRectangle(new SolidBrush(Color.FromArgb(50, Color.Black)), new RectangleF(0, 0, Width, titleHeight));
 
@@ -551,7 +565,16 @@ namespace NoFences
 
             g.DrawIcon(icon, x + itemWidth / 2 - icon.Width / 2, y);
             g.DrawString(name, iconFont, new SolidBrush(Color.FromArgb(180, 15, 15, 15)), new RectangleF(textPosition.Move(shadowDist, shadowDist), textMaxSize), stringFormat);
-            g.DrawString(name, iconFont, Brushes.White, new RectangleF(textPosition, textMaxSize), stringFormat);
+            g.DrawString(name, iconFont, new SolidBrush(EntryTextColor()), new RectangleF(textPosition, textMaxSize), stringFormat);
+        }
+
+        // 条目文字颜色：Mica 亮色主题下用深色文字，其余保持白色
+        private Color EntryTextColor()
+        {
+            bool mica = WindowUtil.IsMicaMaterial(AppSettings.Instance.Backdrop);
+            if (mica && !ModernMenuTheme.IsDark)
+                return Color.FromArgb(15, 15, 15);
+            return Color.White;
         }
 
         private void renameToolStripMenuItem_Click(object sender, EventArgs e)

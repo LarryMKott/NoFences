@@ -7,8 +7,11 @@ namespace NoFences.Win32
     public class WindowUtil
     {
         private const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
+        private const int DWMWA_SYSTEMBACKDROP_TYPE = 38;
         private const int DWMWCP_DONOTROUND = 1;
         private const int DWMWCP_ROUND = 2;
+        private const int DWMSBT_NONE = 1;
+        private const int DWMSBT_MAINWINDOW = 2;   // Mica
 
         public const int WM_NCHITTEST = 0x84;          // variables for dragging the form
         public const int HTCLIENT = 0x1;
@@ -146,14 +149,42 @@ namespace NoFences.Win32
         }
 
         // 圆角/取消圆角窗口（仅 Windows 11，DWMWCP_ROUND / DWMWCP_DONOTROUND）
-    public static void SetRoundedCorners(IntPtr handle, bool rounded)
-    {
-        if (Environment.OSVersion.Version.Build < 22000)
-            return;
+        public static void SetRoundedCorners(IntPtr handle, bool rounded)
+        {
+            if (Environment.OSVersion.Version.Build < 22000)
+                return;
 
-        int preference = rounded ? DWMWCP_ROUND : DWMWCP_DONOTROUND;
-        DropShadow.DwmSetWindowAttribute(handle, DWMWA_WINDOW_CORNER_PREFERENCE, ref preference, 4);
-    }
+            int preference = rounded ? DWMWCP_ROUND : DWMWCP_DONOTROUND;
+            DropShadow.DwmSetWindowAttribute(handle, DWMWA_WINDOW_CORNER_PREFERENCE, ref preference, 4);
+        }
+
+        // Mica 材质是否可用（Windows 11 22H2+）
+        public static bool IsMicaMaterial(string backdrop)
+        {
+            return backdrop == "mica" && Environment.OSVersion.Version.Build >= 22621;
+        }
+
+        /// <summary>
+        /// 应用背景材质："blur" 为 ACCENT 模糊（默认），"mica" 为系统 Mica 材质。
+        /// </summary>
+        public static void ApplyBackdrop(IntPtr handle, string backdrop)
+        {
+            if (IsMicaMaterial(backdrop))
+            {
+                BlurUtil.Disable(handle);
+                int backdropType = DWMSBT_MAINWINDOW;
+                DropShadow.DwmSetWindowAttribute(handle, DWMWA_SYSTEMBACKDROP_TYPE, ref backdropType, 4);
+            }
+            else
+            {
+                if (Environment.OSVersion.Version.Build >= 22621)
+                {
+                    int backdropType = DWMSBT_NONE;
+                    DropShadow.DwmSetWindowAttribute(handle, DWMWA_SYSTEMBACKDROP_TYPE, ref backdropType, 4);
+                }
+                BlurUtil.EnableBlur(handle);
+            }
+        }
 
     public static void HideFromAltTab(IntPtr Handle)
         {

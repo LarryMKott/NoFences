@@ -419,5 +419,32 @@ namespace NoFences.Properties {
                 return ResourceManager.GetString("PrivacyModeItem", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Background material.
+        /// </summary>
+        internal static string BackdropMenu {
+            get {
+                return ResourceManager.GetString("BackdropMenu", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Blur.
+        /// </summary>
+        internal static string BackdropBlur {
+            get {
+                return ResourceManager.GetString("BackdropBlur", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Mica.
+        /// </summary>
+        internal static string BackdropMica {
+            get {
+                return ResourceManager.GetString("BackdropMica", resourceCulture);
+            }
+        }
     }
 }
