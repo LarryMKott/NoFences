@@ -128,6 +128,10 @@ namespace NoFences
         public FenceWindow(FenceInfo fenceInfo)
         {
             InitializeComponent();
+            // 先赋值再构建菜单：各 Build* 方法依赖 this.fenceInfo
+            this.fenceInfo = fenceInfo;
+            fenceInfo.EnsureTabs();
+
             DropShadow.ApplyShadows(this);
             WindowUtil.HideFromAltTab(Handle);   // 句柄在此首次创建，OnHandleCreated 会应用背景材质
             DesktopUtil.GlueToDesktop(Handle);
@@ -152,9 +156,6 @@ namespace NoFences
 
             AllowDrop = true;
 
-
-            this.fenceInfo = fenceInfo;
-            fenceInfo.EnsureTabs();
             Text = fenceInfo.Name;
             Location = new Point(fenceInfo.PosX, fenceInfo.PosY);
 
