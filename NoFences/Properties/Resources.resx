@@ -138,4 +138,16 @@
   <data name="LanguageRestartPrompt" xml:space="preserve">
     <value>The language change will take effect after a restart. Restart now?</value>
   </data>
+  <data name="TrayShowAll" xml:space="preserve">
+    <value>Show all fences</value>
+  </data>
+  <data name="TrayHideAll" xml:space="preserve">
+    <value>Hide all fences</value>
+  </data>
+  <data name="TrayAutoStart" xml:space="preserve">
+    <value>Launch at startup</value>
+  </data>
+  <data name="TrayExit" xml:space="preserve">
+    <value>Exit</value>
+  </data>
 </root>

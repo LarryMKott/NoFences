@@ -36,4 +36,16 @@
   <data name="LanguageRestartPrompt" xml:space="preserve">
     <value>语言更改将在重启后生效，是否立即重启？</value>
   </data>
+  <data name="TrayShowAll" xml:space="preserve">
+    <value>显示全部围栏</value>
+  </data>
+  <data name="TrayHideAll" xml:space="preserve">
+    <value>隐藏全部围栏</value>
+  </data>
+  <data name="TrayAutoStart" xml:space="preserve">
+    <value>开机自启动</value>
+  </data>
+  <data name="TrayExit" xml:space="preserve">
+    <value>退出</value>
+  </data>
 </root>

@@ -1,14 +1,20 @@
 ﻿using NoFences.Model;
 using NoFences.Properties;
-using System;
-using System.Threading;
-using System.Windows.Forms;
+using NoFences.Util;
 using NoFences.Win32;
+using System;
+using System.Drawing;
+using System.Windows.Forms;
 
 namespace NoFences
 {
     static class Program
     {
+        private static NotifyIcon trayIcon;
+        private static ToolStripMenuItem trayToggleButton;
+        private static ToolStripMenuItem trayAutoStartItem;
+        private static HotkeyWindow hotkeyWindow;
+
         /// <summary>
         /// The main entry point for the application.
         /// </summary>
@@ -47,10 +53,99 @@ namespace NoFences
                     if (Application.OpenForms.Count == 0)
                         FenceManager.Instance.CreateFence(Resources.FirstFenceName);
 
+                    CreateTrayIcon();
+
+                    hotkeyWindow = new HotkeyWindow();
+                    hotkeyWindow.HotkeyPressed += delegate { ToggleAllFences(); };
+                    hotkeyWindow.Register(AppSettings.Instance.ShowHideHotkey);
+
+                    Application.ApplicationExit += delegate
+                    {
+                        if (hotkeyWindow != null)
+                        {
+                            hotkeyWindow.Unregister();
+                            hotkeyWindow = null;
+                        }
+                        if (trayIcon != null)
+                        {
+                            trayIcon.Visible = false;
+                            trayIcon.Dispose();
+                            trayIcon = null;
+                        }
+                    };
+
                     Application.Run();
                 }
             }
         }
 
+        #region 托盘与全局切换
+
+        private static void CreateTrayIcon()
+        {
+            var trayMenu = new ContextMenuStrip();
+
+            trayToggleButton = new ToolStripMenuItem(Resources.TrayHideAll);
+            trayToggleButton.Click += delegate { ToggleAllFences(); };
+
+            trayAutoStartItem = new ToolStripMenuItem(Resources.TrayAutoStart) { CheckOnClick = true };
+            trayAutoStartItem.Click += delegate { AutoStartUtil.SetEnabled(trayAutoStartItem.Checked); };
+
+            var exitItem = new ToolStripMenuItem(Resources.TrayExit);
+            exitItem.Click += delegate { Application.Exit(); };
+
+            trayMenu.Items.AddRange(new ToolStripItem[]
+            {
+                trayToggleButton,
+                new ToolStripSeparator(),
+                trayAutoStartItem,
+                new ToolStripSeparator(),
+                exitItem
+            });
+            trayMenu.Opening += delegate
+            {
+                trayToggleButton.Text = AnyFenceVisible() ? Resources.TrayHideAll : Resources.TrayShowAll;
+                trayAutoStartItem.Checked = AutoStartUtil.IsEnabled();
+            };
+
+            trayIcon = new NotifyIcon
+            {
+                Text = "NoFences",
+                Icon = IconUtil.FolderLarge,
+                ContextMenuStrip = trayMenu,
+                Visible = true
+            };
+            trayIcon.MouseClick += delegate(object sender, MouseEventArgs e)
+            {
+                if (e.Button == MouseButtons.Left)
+                    ToggleAllFences();
+            };
+        }
+
+        private static bool AnyFenceVisible()
+        {
+            foreach (Form form in Application.OpenForms)
+                if (form is FenceWindow && form.Visible)
+                    return true;
+            return false;
+        }
+
+        // 全局切换所有围栏的可见性（托盘与热键共用）
+        private static void ToggleAllFences()
+        {
+            bool anyVisible = AnyFenceVisible();
+            foreach (Form form in Application.OpenForms)
+            {
+                FenceWindow fence = form as FenceWindow;
+                if (fence == null)
+                    continue;
+                if (anyVisible)
+                    fence.Hide();
+                else
+                    fence.Show();
+            }
+        }
+
+        #endregion
     }
 }

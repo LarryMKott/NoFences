@@ -17,6 +17,9 @@ namespace NoFences.Model
         /// <summary>界面语言："auto"（跟随系统）、"en" 或 "zh-CN"。</summary>
         public string Language { get; set; }
 
+        /// <summary>显示/隐藏全部围栏的全局热键，如 "Ctrl+Alt+F"。</summary>
+        public string ShowHideHotkey { get; set; }
+
         private static string SettingsPath
         {
             get
@@ -48,6 +51,8 @@ namespace NoFences.Model
             }
             if (Instance.Language == null)
                 Instance.Language = "auto";
+            if (Instance.ShowHideHotkey == null)
+                Instance.ShowHideHotkey = "Ctrl+Alt+F";
         }
 
         public void Save()

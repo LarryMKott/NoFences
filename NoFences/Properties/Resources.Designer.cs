@@ -131,5 +131,41 @@ namespace NoFences.Properties {
                 return ResourceManager.GetString("LanguageRestartPrompt", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Show all fences.
+        /// </summary>
+        internal static string TrayShowAll {
+            get {
+                return ResourceManager.GetString("TrayShowAll", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Hide all fences.
+        /// </summary>
+        internal static string TrayHideAll {
+            get {
+                return ResourceManager.GetString("TrayHideAll", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Launch at startup.
+        /// </summary>
+        internal static string TrayAutoStart {
+            get {
+                return ResourceManager.GetString("TrayAutoStart", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Exit.
+        /// </summary>
+        internal static string TrayExit {
+            get {
+                return ResourceManager.GetString("TrayExit", resourceCulture);
+            }
+        }
     }
 }
