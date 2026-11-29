@@ -43,30 +43,53 @@ jobs:
           }
           Write-Output "version=$version" >> $env:GITHUB_OUTPUT
 
-      - name: 打包便携版 zip
+      - name: 打包便携版（中文包 / 英文包）
         shell: pwsh
         run: |
-          $staging = "staging/NoFences"
-          New-Item -ItemType Directory -Force -Path $staging | Out-Null
-          Copy-Item "out/Release/NoFences.exe" $staging
-          Copy-Item "out/Release/NoFences.exe.config" $staging -ErrorAction SilentlyContinue
-          # 本地化资源（zh-CN、cs 等附属 DLL）随主程序一起分发，缺失会导致界面回退英文
-          Get-ChildItem "out/Release" -Directory | ForEach-Object {
-            $culture = $_.Name
-            if (Test-Path "$($_.FullName)/NoFences.resources.dll") {
-              New-Item -ItemType Directory -Force -Path "$staging/$culture" | Out-Null
-              Copy-Item "$($_.FullName)/NoFences.resources.dll" "$staging/$culture/"
-              Write-Output "打包语言资源: $culture"
+          # 便携版出两个语言包：中文包内含 zh-CN 资源并预置默认语言 zh-CN，
+          # 英文包仅主程序（内嵌英文）并预置 en。预置通过 exe 旁
+          # NoFences.default-language 文件实现，仅在用户数据无设置时生效。
+          function New-PortableZip([string]$Lang) {
+            $staging = "staging/NoFences-$Lang"
+            New-Item -ItemType Directory -Force -Path $staging | Out-Null
+            Copy-Item "out/Release/NoFences.exe" $staging
+            Copy-Item "out/Release/NoFences.exe.config" $staging -ErrorAction SilentlyContinue
+            if ($Lang -eq "zh-CN") {
+              New-Item -ItemType Directory -Force -Path "$staging/zh-CN" | Out-Null
+              Copy-Item "out/Release/zh-CN/NoFences.resources.dll" "$staging/zh-CN/"
             }
+            Set-Content -Path "$staging/NoFences.default-language" -Value $Lang -NoNewline -Encoding ascii
+            $zipName = "NoFences-$env:RELEASE_VERSION-portable-$Lang.zip"
+            Compress-Archive -Path "$staging/*" -DestinationPath $zipName
+            Write-Output "zipName_$($Lang -replace '-','_')=$zipName" >> $env:GITHUB_ENV
           }
-          $zipName = "NoFences-$($env:RELEASE_VERSION)-portable.zip"
-          Compress-Archive -Path "$staging/*" -DestinationPath $zipName
-          Write-Output "zipName=$zipName" >> $env:GITHUB_ENV
+          New-PortableZip "zh-CN"
+          New-PortableZip "en"
         env:
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
 
       - name: 安装 Inno Setup
         run: choco install innosetup -y --no-progress
+
+      - name: 下载中文向导语言文件
+        shell: pwsh
+        run: |
+          # Inno Setup 官方不带中文翻译（Unofficial translations），从官方仓库下载
+          $langDir = "${env:ProgramFiles(x86)}\Inno Setup 6\Languages"
+          New-Item -ItemType Directory -Force -Path $langDir | Out-Null
+          $urls = @(
+            "https://raw.githubusercontent.com/jrsoftware/issrc/main/Files/Languages/Unofficial/ChineseSimplified.isl",
+            "https://cdn.jsdelivr.net/gh/jrsoftware/issrc@main/Files/Languages/Unofficial/ChineseSimplified.isl"
+          )
+          $dest = "$langDir\ChineseSimplified.isl"
+          $ok = $false
+          foreach ($url in $urls) {
+            try {
+              Invoke-WebRequest -Uri $url -OutFile $dest -UseBasicParsing
+              if ((Get-Item $dest).Length -gt 10KB) { $ok = $true; Write-Output "已下载 ChineseSimplified.isl"; break }
+            } catch { Write-Output "下载失败: $url" }
+          }
+          if (-not $ok) { Write-Output "警告：中文语言文件下载失败，安装向导将仅提供英文（应用内中文界面不受影响）" }
 
       - name: 编译安装包
         shell: pwsh
@@ -92,8 +115,10 @@ jobs:
             Windows 11 桌面文件分区整理工具。
 
             ### 下载
-            - **`NoFences-${{ steps.version.outputs.version }}-portable.zip`** — 便携版：解压即用，不写注册表
-            - **`NoFences-${{ steps.version.outputs.version }}-setup.exe`** — 安装版：安装向导 + 可选开机自启动 + 卸载器
+            - **`NoFences-${{ steps.version.outputs.version }}-setup.exe`** — 安装版：安装向导（界面自动跟随系统语言）+ 可选开机自启动 + 卸载器
+            - **`NoFences-${{ steps.version.outputs.version }}-portable-zh-CN.zip`** — 便携版（中文默认）
+            - **`NoFences-${{ steps.version.outputs.version }}-portable-en.zip`** — 便携版（英文默认）
+            - 两种便携版均解压即用、不写注册表；首次运行可再在应用内切换语言
 
             ### 安装
             需要 .NET Framework 4.8（Windows 10/11 自带）。
@@ -101,6 +126,7 @@ jobs:
           draft: false
           prerelease: ${{ contains(github.ref_name, '-') }}
           files: |
-            ${{ env.zipName }}
+            ${{ env.zipName_zh_CN }}
+            ${{ env.zipName_en }}
             ${{ env.setup }}
           fail_on_unmatched_files: true

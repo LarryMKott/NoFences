@@ -58,6 +58,26 @@ namespace NoFences.Model
             }
         }
 
+        /// <summary>读取 exe 旁 NoFences.default-language（zh-CN/en）作为首次默认语言。</summary>
+        private static string ReadDefaultLanguage()
+        {
+            try
+            {
+                string flagPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "NoFences.default-language");
+                if (File.Exists(flagPath))
+                {
+                    string lang = File.ReadAllText(flagPath).Trim();
+                    if (lang == "zh-CN" || lang == "en")
+                        return lang;
+                }
+            }
+            catch
+            {
+                // 读取失败按 auto 处理
+            }
+            return "auto";
+        }
+
         /// <summary>从 exe 同目录的引导文件读取自定义数据目录；无则返回 null。</summary>
         private static string ReadBootstrapPath()
         {
@@ -193,15 +213,20 @@ namespace NoFences.Model
                         Instance = (AppSettings)serializer.Deserialize(reader) ?? new AppSettings();
                 }
                 else
+                {
                     Instance = new AppSettings();
+                    // 便携版语言包：exe 旁 NoFences.default-language 指定首次默认
+                    // 界面语言（仅在用户数据尚无设置时生效，之后以 settings.xml 为准）
+                    Instance.Language = ReadDefaultLanguage();
+                }
             }
             catch
             {
                 // 损坏的设置绝不能阻塞启动
                 Instance = new AppSettings();
             }
-            if (Instance.Language == null)
-                Instance.Language = "auto";
+            if (Instance.Language == null || Instance.Language == "")
+                Instance.Language = ReadDefaultLanguage();
             if (Instance.ShowHideHotkey == null)
                 Instance.ShowHideHotkey = "Ctrl+Alt+F";
             if (Instance.PeekHotkey == null)

@@ -24,16 +24,16 @@ OutputBaseFilename=NoFences-{#AppVersion}-setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+; 向导语言跟随系统 UI 语言，不显示语言选择页
+ShowLanguage=no
 ; 用户级安装（per-user），无需管理员
 PrivilegesRequired=lowest
 ArchitecturesInstallIn64BitMode=x64compatible
 
 [Languages]
+; Inno 按系统 UI 语言自动选择默认向导语言（语言选择页隐藏由 [Setup] ShowLanguage 控制）
 Name: "english"; MessagesFile: "compiler:Default.isl"
-; 中文向导界面：CI 镜像的 Inno Setup 不一定自带该语言文件，存在才启用
-#if FileExists(AddBackslash(CompilerPath) + "Languages\ChineseSimplified.isl")
 Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
-#endif
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
