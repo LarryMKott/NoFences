@@ -4,6 +4,7 @@ using NoFences.Util;
 using NoFences.Win32;
 using System;
 using System.Drawing;
+using System.Threading;
 using System.Windows.Forms;
 
 namespace NoFences
