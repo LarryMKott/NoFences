@@ -4,6 +4,7 @@ rem NoFences 本地编译脚本（无需安装 Visual Studio）
 rem 工具链：系统自带 .NET Framework 4.8 MSBuild
 rem          加 Roslyn 编译器包（首次运行自动下载，约 22 MB）
 rem          加 Windows SDK 10.0A 工具（AL.exe，链接本地化资源）
+rem 输出：最终产物在 out\Release\，中间产物在 out\obj\
 rem 用法：双击运行或命令行执行 build.cmd
 rem ============================================================
 
@@ -29,7 +30,7 @@ echo 编译中（Release / x64）...
 if errorlevel 1 goto :err_build
 
 echo.
-echo [完成] 输出位于 %ROOT%NoFences\bin\Release\
+echo [完成] 最终产物位于 %ROOT%out\Release\（中间产物在 out\obj\）
 goto :eof
 
 :err_msbuild

@@ -24,6 +24,6 @@ jobs:
         with:
           name: NoFences
           path: |
-            NoFences/bin/Release/NoFences.exe
-            NoFences/bin/Release/NoFences.exe.config
+            out/Release/NoFences.exe
+            out/Release/NoFences.exe.config
           if-no-files-found: error
