@@ -38,21 +38,148 @@ namespace NoFences.Model
         /// <summary>背景材质："blur"（默认）或 "mica"。</summary>
         public string Backdrop { get; set; }
 
-        private static string SettingsPath
+        // ---------- 数据目录解析 ----------
+        // 数据目录按以下优先级确定（解析结果缓存，进程内不变）：
+        //   1. 命令行参数 /datapath:"目录"（安装器/快捷方式可传入）
+        //   2. exe 同目录的 NoFences.data.ini（[Data] Path=目录）——便携版自定义方式
+        //   3. 默认 %LOCALAPPDATA%\NoFences
+        // 指定了自定义目录且默认目录已有数据时，首次启动自动迁移（复制，保留源目录）
+        private static string resolvedDataDirectory;
+
+        private const string BootstrapFileName = "NoFences.data.ini";
+
+        private static string DefaultDataDirectory
         {
             get
             {
                 return Path.Combine(
                     Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "NoFences",
-                    "settings.xml");
+                    "NoFences");
+            }
+        }
+
+        /// <summary>从 exe 同目录的引导文件读取自定义数据目录；无则返回 null。</summary>
+        private static string ReadBootstrapPath()
+        {
+            try
+            {
+                string iniPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, BootstrapFileName);
+                if (!File.Exists(iniPath))
+                    return null;
+                foreach (string line in File.ReadAllLines(iniPath))
+                {
+                    string trimmed = line.Trim();
+                    if (trimmed.StartsWith("Path=", StringComparison.OrdinalIgnoreCase))
+                    {
+                        string path = trimmed.Substring(5).Trim().Trim('"');
+                        if (!string.IsNullOrWhiteSpace(path) && Path.IsPathRooted(path))
+                            return path;
+                    }
+                }
+            }
+            catch
+            {
+                // 引导文件不可读时回退默认位置
+            }
+            return null;
+        }
+
+        /// <summary>把自定义数据目录写入引导文件（exe 同目录 NoFences.data.ini）。</summary>
+        public static void WriteBootstrapPath(string dataDirectory)
+        {
+            string iniPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, BootstrapFileName);
+            File.WriteAllText(iniPath, "[Data]" + Environment.NewLine +
+                "Path=" + dataDirectory + Environment.NewLine);
+        }
+
+        private static string ResolveDataDirectory()
+        {
+            // 1) 命令行参数 /datapath:"..."
+            foreach (string arg in Environment.GetCommandLineArgs())
+            {
+                string trimmed = arg.TrimStart('/', '-');
+                if (trimmed.StartsWith("datapath:", StringComparison.OrdinalIgnoreCase))
+                {
+                    string path = trimmed.Substring(9).Trim('"');
+                    if (!string.IsNullOrWhiteSpace(path) && Path.IsPathRooted(path))
+                        return FinalizeDataDirectory(path);
+                }
+            }
+
+            // 2) 引导文件
+            string bootstrap = ReadBootstrapPath();
+            if (bootstrap != null)
+                return FinalizeDataDirectory(bootstrap);
+
+            // 3) 默认位置（不迁移）
+            return DefaultDataDirectory;
+        }
+
+        // 确保目录存在；自定义目录与默认目录不同且默认目录有数据时执行一次性迁移
+        private static string FinalizeDataDirectory(string customPath)
+        {
+            try
+            {
+                Directory.CreateDirectory(customPath);
+                string defaultDir = DefaultDataDirectory;
+                bool isCustom = !string.Equals(Path.GetFullPath(customPath), Path.GetFullPath(defaultDir), StringComparison.OrdinalIgnoreCase);
+                if (isCustom && Directory.Exists(defaultDir))
+                {
+                    bool defaultHasData = false;
+                    foreach (var entry in Directory.EnumerateFileSystemEntries(defaultDir))
+                    {
+                        defaultHasData = true;
+                        break;
+                    }
+                    bool customEmpty = !Directory.EnumerateFileSystemEntries(customPath).GetEnumerator().MoveNext();
+                    if (defaultHasData && customEmpty)
+                    {
+                        // 首次指向新目录：把旧数据整体复制过去（保留源目录，成功后旧数据不删）
+                        foreach (string sourcePath in Directory.EnumerateFileSystemEntries(defaultDir))
+                        {
+                            string destPath = Path.Combine(customPath, Path.GetFileName(sourcePath));
+                            if (Directory.Exists(sourcePath))
+                                CopyDirectory(sourcePath, destPath);
+                            else
+                                File.Copy(sourcePath, destPath, true);
+                        }
+                    }
+                }
+            }
+            catch
+            {
+                // 迁移失败不阻塞启动：目录创建失败时后续保存会再报错
+            }
+            return customPath;
+        }
+
+        // 递归复制目录（数据迁移用）
+        private static void CopyDirectory(string sourceDir, string destDir)
+        {
+            Directory.CreateDirectory(destDir);
+            foreach (string file in Directory.EnumerateFiles(sourceDir))
+                File.Copy(file, Path.Combine(destDir, Path.GetFileName(file)), true);
+            foreach (string sub in Directory.EnumerateDirectories(sourceDir))
+                CopyDirectory(sub, Path.Combine(destDir, Path.GetFileName(sub)));
+        }
+
+        private static string SettingsPath
+        {
+            get
+            {
+                return Path.Combine(DataDirectory, "settings.xml");
             }
         }
 
         /// <summary>应用数据目录（围栏元数据与设置所在目录）。</summary>
         public static string DataDirectory
         {
-            get { return Path.GetDirectoryName(SettingsPath); }
+            get
+            {
+                if (resolvedDataDirectory == null)
+                    resolvedDataDirectory = ResolveDataDirectory();
+                return resolvedDataDirectory;
+            }
         }
 
         public static void Load()

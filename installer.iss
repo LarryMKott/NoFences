@@ -63,3 +63,81 @@ Filename: "{cmd}"; Parameters: "/C taskkill /F /IM NoFences.exe"; Flags: runhidd
 
 [UninstallDelete]
 ; 清理卸载残留的日志类文件；用户围栏数据在 %LOCALAPPDATA%\NoFences，默认保留
+
+[Code]
+var
+  DataPathPage: TInputDirWizardPage;
+
+// 数据保存位置向导页（自启动选项之后）
+procedure InitializeWizard;
+begin
+  DataPathPage := CreateInputDirPage(wpSelectTasks,
+    '数据保存位置',
+    '围栏布局与设置保存在哪个文件夹？',
+    '保持默认即可使用推荐位置。自定义后，已有数据会在首次启动时自动迁移到新位置。',
+    False, '');
+  DataPathPage.Add('数据目录：');
+  DataPathPage.Values[0] := ExpandConstant('{localappdata}') + '\NoFences';
+end;
+
+// 离开数据位置页时校验目录可创建，提前暴露权限问题
+function NextButtonClick(CurPageID: Integer): Boolean;
+begin
+  Result := True;
+  if CurPageID = DataPathPage.ID then
+  begin
+    if DataPathPage.Values[0] <> '' then
+    begin
+      if not DirExists(DataPathPage.Values[0]) then
+        if not ForceDirectories(DataPathPage.Values[0]) then
+        begin
+          MsgBox('无法创建该目录，请检查路径与权限。', mbError, MB_OK);
+          Result := False;
+        end;
+    end;
+  end;
+end;
+
+// 安装完成后按用户选择写入引导文件（留空或等于默认位置则不写/删除）
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  DataPath, IniFile: string;
+begin
+  if CurStep = ssPostInstall then
+  begin
+    DataPath := Trim(DataPathPage.Values[0]);
+    IniFile := ExpandConstant('{app}') + '\NoFences.data.ini';
+    if (DataPath = '') or (CompareText(DataPath, ExpandConstant('{localappdata}') + '\NoFences') = 0) then
+    begin
+      if FileExists(IniFile) then
+        DeleteFile(IniFile);
+    end
+    else
+    begin
+      SaveStringToFile(IniFile, '[Data]' #13#10 'Path=' + DataPath + #13#10, False);
+    end;
+  end;
+end;
+
+// 卸载初始化时告知用户围栏数据位置（程序卸载不删除数据）
+function InitializeUninstall: Boolean;
+var
+  IniFile, DataPath: string;
+  Lines: TStrings;
+begin
+  Result := True;
+  IniFile := ExpandConstant('{app}') + '\NoFences.data.ini';
+  DataPath := ExpandConstant('{localappdata}') + '\NoFences（默认）';
+  if FileExists(IniFile) then
+  begin
+    Lines := TStringList.Create;
+    try
+      Lines.LoadFromFile(IniFile);
+      if Lines.Count > 1 then
+        DataPath := Trim(Copy(Lines[1], Pos('=', Lines[1]) + 1, MaxInt));
+    finally
+      Lines.Free;
+    end;
+  end;
+  MsgBox('卸载不会删除您的围栏数据。' #13#10 '数据位置：' + DataPath, mbInformation, MB_OK);
+end;

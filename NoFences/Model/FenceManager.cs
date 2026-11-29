@@ -15,7 +15,8 @@ namespace NoFences.Model
 
         public FenceManager()
         {
-            basePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NoFences");
+            // 数据目录支持自定义（命令行 /datapath 或 exe 旁 NoFences.data.ini），见 AppSettings
+            basePath = AppSettings.DataDirectory;
             EnsureDirectoryExists(basePath);
         }
 
