@@ -160,6 +160,7 @@ namespace NoFences
             this.MouseWheel += FenceWindow_MouseWheel;
             this.MouseDown += FenceWindow_MouseDown;
             thumbnailProvider.IconThumbnailLoaded += ThumbnailProvider_IconThumbnailLoaded;
+            StartEntryValidityTimer();
 
             ReloadFonts();
 
@@ -1275,8 +1276,47 @@ namespace NoFences
 
         #endregion
 
+        // 外部删除条目文件后的自动重绘：门户已有 FileSystemWatcher，普通围栏
+        // 条目为静态引用，外部删除不会触发任何事件——用轻量定时器周期检查
+        // 引用的有效性（若干次文件状态查询，开销可忽略），发现失效即重绘
+        private Timer entryValidityTimer;
+        private bool lastAllValid = true;
+
+        private void StartEntryValidityTimer()
+        {
+            entryValidityTimer = new Timer { Interval = 5000 };
+            entryValidityTimer.Tick += delegate
+            {
+                if (IsPortal || Disposing || IsDisposed)
+                    return;
+                var files = ActiveTab.Files;
+                bool allValid = true;
+                foreach (var file in files)
+                {
+                    if (!File.Exists(file) && !Directory.Exists(file))
+                    {
+                        allValid = false;
+                        break;
+                    }
+                }
+                if (allValid != lastAllValid)
+                {
+                    lastAllValid = allValid;
+                    Invalidate();
+                }
+            };
+            entryValidityTimer.Start();
+        }
+
         private void FenceWindow_FormClosed(object sender, FormClosedEventArgs e)
         {
+            if (entryValidityTimer != null)
+            {
+                entryValidityTimer.Stop();
+                entryValidityTimer.Dispose();
+                entryValidityTimer = null;
+            }
+
             // 退出前冲刷节流中的位置/尺寸保存
             throttledMove.Flush();
             throttledResize.Flush();
@@ -1364,7 +1404,8 @@ namespace NoFences
             {
                 // 非前台窗口上的 TrackPopupMenu 会被系统立即关闭，先抢前台
                 SetForegroundWindow(Handle);
-                if (!ModernContextMenu.TryShow(new[] { hoveringItem }, MousePosition, false))
+                bool modernShown = ModernContextMenu.TryShow(this, new[] { hoveringItem }, MousePosition, false);
+                if (!modernShown)
                     shellContextMenu.ShowContextMenu(new[] { new FileInfo(hoveringItem) }, MousePosition);
             }
             else

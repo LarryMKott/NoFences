@@ -14,7 +14,16 @@ namespace NoFences.Win32
     /// </summary>
     public static class ModernContextMenu
     {
+        // 上一次显示的外壳菜单：仅保留一个存活实例，显示新菜单时释放旧的
+        private static ContextMenuStrip lastContextMenu;
+
         public static bool TryShow(string[] paths, Point screenPoint, bool extendedVerbs)
+        {
+            return TryShow(null, paths, screenPoint, extendedVerbs);
+        }
+
+        // owner：所有者控件（如围栏窗体）。带所有者显示可避免菜单因窗口未激活被系统立即关闭
+        public static bool TryShow(Control owner, string[] paths, Point screenPoint, bool extendedVerbs)
         {
             if (paths == null || paths.Length == 0)
                 return false;
@@ -28,11 +37,21 @@ namespace NoFences.Win32
                     return false;
 
                 string workingDirectory = Path.GetDirectoryName(paths[0]);
-                using (ContextMenuStrip menu = BuildMenu(items, contextMenu, workingDirectory, screenPoint))
+                // 注意：Show 是异步的，菜单必须在显示期间保持存活——
+                // 若用 using 立即 Dispose，菜单窗口刚显示即被销毁（右键菜单无法弹出的根因）；
+                // 也不能在 Closed 事件里 Dispose（激活切换时 WinForms 内部仍会访问它导致
+                // ObjectDisposedException 崩溃），因此在显示新菜单时释放上一个
+                if (lastContextMenu != null)
                 {
-                    ModernMenuTheme.Apply(menu);
-                    menu.Show(screenPoint);
+                    try { lastContextMenu.Dispose(); } catch { }
                 }
+                ContextMenuStrip menu = BuildMenu(items, contextMenu, workingDirectory, screenPoint);
+                ModernMenuTheme.Apply(menu);
+                lastContextMenu = menu;
+                if (owner != null)
+                    menu.Show(owner, screenPoint);   // 带所有者显示，菜单不会被系统立即关闭
+                else
+                    menu.Show(screenPoint);
                 return true;
             }
             catch
