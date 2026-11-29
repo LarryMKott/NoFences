@@ -36,6 +36,12 @@ namespace NoFences.Model
         /// </summary>
         public int TitleHeight { get; set; } = 35;
 
+        /// <summary>条目排序方式："custom"（添加顺序）、"name"、"type" 或 "date"。</summary>
+        public string SortBy { get; set; } = "custom";
+
+        /// <summary>排序是否为升序。</summary>
+        public bool SortAscending { get; set; } = true;
+
         public List<string> Files { get; set; } = new List<string>();
 
         public FenceInfo()

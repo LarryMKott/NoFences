@@ -150,4 +150,22 @@
   <data name="TrayExit" xml:space="preserve">
     <value>Exit</value>
   </data>
+  <data name="SortMenu" xml:space="preserve">
+    <value>Sort by</value>
+  </data>
+  <data name="SortCustom" xml:space="preserve">
+    <value>Custom order</value>
+  </data>
+  <data name="SortByName" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="SortByType" xml:space="preserve">
+    <value>Type</value>
+  </data>
+  <data name="SortByDate" xml:space="preserve">
+    <value>Date modified</value>
+  </data>
+  <data name="SortAscending" xml:space="preserve">
+    <value>Ascending</value>
+  </data>
 </root>

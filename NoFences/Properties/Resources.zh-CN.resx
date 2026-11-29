@@ -48,4 +48,22 @@
   <data name="TrayExit" xml:space="preserve">
     <value>退出</value>
   </data>
+  <data name="SortMenu" xml:space="preserve">
+    <value>排序方式</value>
+  </data>
+  <data name="SortCustom" xml:space="preserve">
+    <value>自定义顺序</value>
+  </data>
+  <data name="SortByName" xml:space="preserve">
+    <value>名称</value>
+  </data>
+  <data name="SortByType" xml:space="preserve">
+    <value>类型</value>
+  </data>
+  <data name="SortByDate" xml:space="preserve">
+    <value>修改日期</value>
+  </data>
+  <data name="SortAscending" xml:space="preserve">
+    <value>升序排列</value>
+  </data>
 </root>

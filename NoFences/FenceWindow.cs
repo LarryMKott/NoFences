@@ -98,6 +98,7 @@ namespace NoFences
 
             InitScale();
             ModernMenuTheme.Apply(appContextMenu);
+            BuildSortMenu();
             BuildLanguageMenu();
 
             this.MouseWheel += FenceWindow_MouseWheel;
@@ -308,17 +309,13 @@ namespace NoFences
             e.Graphics.DrawString(Text, titleFont, Brushes.White, new PointF(Width / 2, titleOffset), new StringFormat { Alignment = StringAlignment.Center });
             e.Graphics.FillRectangle(new SolidBrush(Color.FromArgb(50, Color.Black)), new RectangleF(0, 0, Width, titleHeight));
 
-            // Items
+            // 条目
             var x = itemPadding;
             var y = itemPadding;
             scrollHeight = 0;
             e.Graphics.Clip = new Region(new Rectangle(0, titleHeight, Width, Height - titleHeight));
-            foreach (var file in fenceInfo.Files)
+            foreach (var entry in GetDisplayEntries())
             {
-                var entry = FenceEntry.FromPath(file);
-                if (entry == null)
-                    continue;
-
                 RenderEntry(e.Graphics, entry, x, y + titleHeight - scrollOffset);
 
                 var itemBottom = y + itemHeight;
@@ -439,6 +436,106 @@ namespace NoFences
         {
             FenceManager.Instance.CreateFence(Resources.NewFenceName);
         }
+
+        #region 排序
+
+        private readonly List<ToolStripMenuItem> sortItems = new List<ToolStripMenuItem>();
+
+        private ToolStripMenuItem InsertBeforeSeparator(ToolStripMenuItem item)
+        {
+            int index = appContextMenu.Items.IndexOf(toolStripSeparator1);
+            if (index >= 0)
+                appContextMenu.Items.Insert(index, item);
+            else
+                appContextMenu.Items.Add(item);
+            return item;
+        }
+
+        private void BuildSortMenu()
+        {
+            var sortMenu = new ToolStripMenuItem(Resources.SortMenu);
+            AddSortItem(sortMenu, Resources.SortCustom, "custom");
+            AddSortItem(sortMenu, Resources.SortByName, "name");
+            AddSortItem(sortMenu, Resources.SortByType, "type");
+            AddSortItem(sortMenu, Resources.SortByDate, "date");
+
+            var ascending = new ToolStripMenuItem(Resources.SortAscending) { Checked = fenceInfo.SortAscending };
+            ascending.Click += delegate
+            {
+                fenceInfo.SortAscending = !fenceInfo.SortAscending;
+                ascending.Checked = fenceInfo.SortAscending;
+                Save();
+                Refresh();
+            };
+            sortMenu.DropDownItems.Add(new ToolStripSeparator());
+            sortMenu.DropDownItems.Add(ascending);
+
+            InsertBeforeSeparator(sortMenu);
+        }
+
+        private void AddSortItem(ToolStripDropDownItem parent, string label, string sortBy)
+        {
+            var item = new ToolStripMenuItem(label) { Checked = fenceInfo.SortBy == sortBy };
+            item.Click += delegate
+            {
+                fenceInfo.SortBy = sortBy;
+                foreach (var other in sortItems)
+                    other.Checked = other == item;
+                Save();
+                Refresh();
+            };
+            sortItems.Add(item);
+            parent.DropDownItems.Add(item);
+        }
+
+        // 当前应显示的条目（普通围栏来自持久化列表，并按设置排序）
+        private IEnumerable<FenceEntry> GetDisplayEntries()
+        {
+            return SortEntries(LoadFenceEntries());
+        }
+
+        private List<FenceEntry> LoadFenceEntries()
+        {
+            var entries = new List<FenceEntry>();
+            foreach (var file in fenceInfo.Files)
+            {
+                var entry = FenceEntry.FromPath(file);
+                if (entry != null)
+                    entries.Add(entry);
+            }
+            return entries;
+        }
+
+        private List<FenceEntry> SortEntries(List<FenceEntry> entries)
+        {
+            int direction = fenceInfo.SortAscending ? 1 : -1;
+            switch (fenceInfo.SortBy)
+            {
+                case "name":
+                    entries.Sort(delegate(FenceEntry a, FenceEntry b)
+                    {
+                        return string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase) * direction;
+                    });
+                    break;
+                case "type":
+                    entries.Sort(delegate(FenceEntry a, FenceEntry b)
+                    {
+                        if (a.Type != b.Type)
+                            return (a.Type == EntryType.Folder ? -1 : 1) * direction;
+                        return string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase) * direction;
+                    });
+                    break;
+                case "date":
+                    entries.Sort(delegate(FenceEntry a, FenceEntry b)
+                    {
+                        return a.ModifiedTime.CompareTo(b.ModifiedTime) * direction;
+                    });
+                    break;
+            }
+            return entries;
+        }
+
+        #endregion
 
         #region 语言菜单
 

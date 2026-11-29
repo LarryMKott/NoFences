@@ -14,21 +14,27 @@ namespace NoFences.Model
 
         public EntryType Type { get; }
 
+        /// <summary>最后修改时间（UTC），用于按日期排序。</summary>
+        public DateTime ModifiedTime { get; }
+
         public string Name => System.IO.Path.GetFileNameWithoutExtension(Path);
 
-        private FenceEntry(string path, EntryType type)
+        private FenceEntry(string path, EntryType type, DateTime modifiedTime)
         {
             Path = path;
             Type = type;
+            ModifiedTime = modifiedTime;
         }
 
         public static FenceEntry FromPath(string path)
         {
-            if (File.Exists(path))
-                return new FenceEntry(path, EntryType.File);
-            else if (Directory.Exists(path))
-                return new FenceEntry(path, EntryType.Folder);
-            else return null;
+            var info = new FileInfo(path);
+            if (info.Exists)
+                return new FenceEntry(path, EntryType.File, info.LastWriteTimeUtc);
+            var dirInfo = new DirectoryInfo(path);
+            if (dirInfo.Exists)
+                return new FenceEntry(path, EntryType.Folder, dirInfo.LastWriteTimeUtc);
+            return null;
         }
 
         public Icon ExtractIcon(ThumbnailProvider thumbnailProvider, int size)
