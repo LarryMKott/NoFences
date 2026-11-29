@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Drawing;
 using System.IO;
 using System.Xml.Serialization;
 
@@ -8,7 +9,7 @@ namespace NoFences.Model
     {
         public static FenceManager Instance { get; } = new FenceManager();
 
-        private const string MetaFileName = "__fence_metadata.xml";
+        public const string MetaFileName = "__fence_metadata.xml";
 
         private readonly string basePath;
 
@@ -34,13 +35,19 @@ namespace NoFences.Model
 
         public void CreateFence(string name)
         {
+            CreateFence(name, new Rectangle(100, 250, 300, 300));
+        }
+
+        // 在指定位置/尺寸创建围栏（桌面拖拽框选建栏）
+        public void CreateFence(string name, Rectangle bounds)
+        {
             var fenceInfo = new FenceInfo(Guid.NewGuid())
             {
                 Name = name,
-                PosX = 100,
-                PosY = 250,
-                Height = 300,
-                Width = 300
+                PosX = bounds.X,
+                PosY = bounds.Y,
+                Height = bounds.Height,
+                Width = bounds.Width
             };
 
             UpdateFence(fenceInfo);

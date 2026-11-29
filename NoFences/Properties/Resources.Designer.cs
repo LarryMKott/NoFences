@@ -392,5 +392,23 @@ namespace NoFences.Properties {
                 return ResourceManager.GetString("IconSizeXL", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Toggle on desktop double-click.
+        /// </summary>
+        internal static string QuickHideToggle {
+            get {
+                return ResourceManager.GetString("QuickHideToggle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Drag on desktop to create fence.
+        /// </summary>
+        internal static string DragCreateFence {
+            get {
+                return ResourceManager.GetString("DragCreateFence", resourceCulture);
+            }
+        }
     }
 }

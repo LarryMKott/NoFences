@@ -59,9 +59,22 @@ namespace NoFences
                     hotkeyWindow = new HotkeyWindow();
                     hotkeyWindow.HotkeyPressed += delegate { ToggleAllFences(); };
                     hotkeyWindow.Register(AppSettings.Instance.ShowHideHotkey);
+                    hotkeyWindow.CommandReceived += delegate(int command)
+                    {
+                        if (command == DesktopInteraction.CommandToggleFences)
+                            ToggleAllFences();
+                        else if (command == DesktopInteraction.CommandCreateFence)
+                        {
+                            Rectangle bounds = DesktopInteraction.TakePendingRectangle();
+                            if (bounds.Width > 0)
+                                FenceManager.Instance.CreateFence(Resources.NewFenceName, bounds);
+                        }
+                    };
+                    DesktopInteraction.Install(hotkeyWindow.Handle);
 
                     Application.ApplicationExit += delegate
                     {
+                        DesktopInteraction.Uninstall();
                         if (hotkeyWindow != null)
                         {
                             hotkeyWindow.Unregister();
@@ -89,6 +102,20 @@ namespace NoFences
             trayToggleButton = new ToolStripMenuItem(Resources.TrayHideAll);
             trayToggleButton.Click += delegate { ToggleAllFences(); };
 
+            var quickHideItem = new ToolStripMenuItem(Resources.QuickHideToggle) { CheckOnClick = true, Checked = AppSettings.Instance.QuickHideOnDesktopDoubleClick };
+            quickHideItem.Click += delegate
+            {
+                AppSettings.Instance.QuickHideOnDesktopDoubleClick = quickHideItem.Checked;
+                AppSettings.Instance.Save();
+            };
+
+            var dragCreateItem = new ToolStripMenuItem(Resources.DragCreateFence) { CheckOnClick = true, Checked = AppSettings.Instance.DragCreateFenceOnDesktop };
+            dragCreateItem.Click += delegate
+            {
+                AppSettings.Instance.DragCreateFenceOnDesktop = dragCreateItem.Checked;
+                AppSettings.Instance.Save();
+            };
+
             trayAutoStartItem = new ToolStripMenuItem(Resources.TrayAutoStart) { CheckOnClick = true };
             trayAutoStartItem.Click += delegate { AutoStartUtil.SetEnabled(trayAutoStartItem.Checked); };
 
@@ -99,6 +126,9 @@ namespace NoFences
             {
                 trayToggleButton,
                 new ToolStripSeparator(),
+                quickHideItem,
+                dragCreateItem,
+                new ToolStripSeparator(),
                 trayAutoStartItem,
                 new ToolStripSeparator(),
                 exitItem
@@ -107,6 +137,8 @@ namespace NoFences
             {
                 trayToggleButton.Text = AnyFenceVisible() ? Resources.TrayHideAll : Resources.TrayShowAll;
                 trayAutoStartItem.Checked = AutoStartUtil.IsEnabled();
+                quickHideItem.Checked = AppSettings.Instance.QuickHideOnDesktopDoubleClick;
+                dragCreateItem.Checked = AppSettings.Instance.DragCreateFenceOnDesktop;
             };
 
             trayIcon = new NotifyIcon

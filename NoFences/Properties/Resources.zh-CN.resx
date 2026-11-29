@@ -123,4 +123,10 @@
   <data name="IconSizeXL" xml:space="preserve">
     <value>特大</value>
   </data>
+  <data name="QuickHideToggle" xml:space="preserve">
+    <value>双击桌面切换围栏</value>
+  </data>
+  <data name="DragCreateFence" xml:space="preserve">
+    <value>桌面拖拽创建围栏</value>
+  </data>
 </root>

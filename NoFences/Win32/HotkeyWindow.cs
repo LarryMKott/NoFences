@@ -10,6 +10,7 @@ namespace NoFences.Win32
     public class HotkeyWindow : NativeWindow
     {
         public const int WM_HOTKEY = 0x0312;
+        public const int WM_APP_COMMAND = 0x8000;   // WM_APP：DesktopInteraction 投递的命令
         private const int HotkeyId = 0xB00F;
 
         private const uint MOD_ALT = 0x1;
@@ -23,7 +24,13 @@ namespace NoFences.Win32
         [DllImport("user32.dll")]
         private static extern bool UnregisterHotKey(IntPtr hWnd, int id);
 
+        [DllImport("user32.dll")]
+        private static extern bool PostMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+
         public event EventHandler HotkeyPressed;
+
+        /// <summary>UI 线程命令（1=切换围栏，2=框选建栏），由 DesktopInteraction 投递。</summary>
+        public event Action<int> CommandReceived;
 
         private bool registered;
 
@@ -50,12 +57,24 @@ namespace NoFences.Win32
             registered = false;
         }
 
+        /// <summary>向消息窗口投递一条命令（UI 线程稍后处理）。</summary>
+        public void PostCommand(int command)
+        {
+            PostMessage(Handle, WM_APP_COMMAND, (IntPtr)command, IntPtr.Zero);
+        }
+
         protected override void WndProc(ref Message m)
         {
             if (m.Msg == WM_HOTKEY && m.WParam.ToInt32() == HotkeyId)
             {
                 if (HotkeyPressed != null)
                     HotkeyPressed(this, EventArgs.Empty);
+                return;
+            }
+            if (m.Msg == WM_APP_COMMAND)
+            {
+                if (CommandReceived != null)
+                    CommandReceived(m.WParam.ToInt32());
                 return;
             }
             base.WndProc(ref m);

@@ -225,4 +225,10 @@
   <data name="IconSizeXL" xml:space="preserve">
     <value>Extra large</value>
   </data>
+  <data name="QuickHideToggle" xml:space="preserve">
+    <value>Toggle on desktop double-click</value>
+  </data>
+  <data name="DragCreateFence" xml:space="preserve">
+    <value>Drag on desktop to create fence</value>
+  </data>
 </root>
