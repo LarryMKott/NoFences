@@ -44,6 +44,7 @@ namespace NoFences
         private Point dragStartPoint;
         private string dragItemPath;
         private bool dragStarted;
+        private bool selfDropHandled;
         private bool shouldUpdateSelection;
         private bool shouldRunDoubleClick;
         private bool hasSelectionUpdated;
@@ -287,10 +288,14 @@ namespace NoFences
             if (dropped == null)
                 return;
 
-            // 拖回原围栏时忽略（条目无变化）
+            // 拖回原围栏：执行条目重排（仅自定义顺序下有效）
             string sourceId = e.Data.GetDataPresent("NoFencesItemId") ? (string)e.Data.GetData("NoFencesItemId") : null;
             if (sourceId == fenceInfo.Id.ToString())
+            {
+                selfDropHandled = true;
+                ReorderActiveTabItem(dragItemPath, dropPoint);
                 return;
+            }
 
             var dropPoint = PointToClient(new Point(e.X, e.Y));
 
@@ -363,16 +368,17 @@ namespace NoFences
         private void StartItemDrag()
         {
             string path = dragItemPath;
+            selfDropHandled = false;
             var data = new DataObject();
             data.SetData(DataFormats.FileDrop, new[] { path });
-            data.SetData("NoFencesItemId", fenceInfo.Id.ToString());
+            data.SetData(“NoFencesItemId”, fenceInfo.Id.ToString());
             DragDropEffects effect = DoDragDrop(data, DragDropEffects.All);
 
             // 目标接受为“移动”且源是普通围栏时，从源围栏移除条目；
-            // 门户围栏的内容由目录决定，交给监视器与目录语义处理
-            if ((effect & DragDropEffects.Move) != 0 && !IsPortal)
+            // 拖回本围栏的重排在 DragDrop 里已处理；门户围栏的内容由目录决定
+            if ((effect & DragDropEffects.Move) != 0 && !IsPortal && !selfDropHandled)
             {
-                fenceInfo.Files.Remove(path);
+                ActiveTab.Files.Remove(path);
                 Save();
             }
             Refresh();
@@ -1314,6 +1320,32 @@ namespace NoFences
             path.AddArc(rect.X, rect.Bottom - d, d, d, 90, 90);
             path.CloseFigure();
             return path;
+        }
+
+        // 拖回本围栏：按落点把条目移到新位置（仅自定义顺序有效）
+        private void ReorderActiveTabItem(string path, Point dropPoint)
+        {
+            if (fenceInfo.SortBy != "custom" || string.IsNullOrEmpty(path))
+                return;
+            var files = ActiveTab.Files;
+            files.Remove(path);
+            int index = HitTestItemIndex(dropPoint, files.Count);
+            files.Insert(index, path);
+            Save();
+            Refresh();
+        }
+
+        // 计算落点对应的插入索引（与绘制布局同一套网格算法）
+        private int HitTestItemIndex(Point dropPoint, int count)
+        {
+            int entriesTop = titleHeight + EntriesTopOffset;
+            int columns = Math.Max(1, (Width - itemPadding) / (itemWidth + itemPadding));
+            int col = Math.Max(0, (dropPoint.X - itemPadding) / (itemWidth + itemPadding));
+            int row = Math.Max(0, (dropPoint.Y - entriesTop - itemPadding) / (itemHeight + itemPadding));
+            int index = row * columns + col;
+            if (index > count)
+                index = count;
+            return index;
         }
 
         private bool ItemExists(string path)
