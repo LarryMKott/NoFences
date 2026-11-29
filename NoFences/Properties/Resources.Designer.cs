@@ -221,5 +221,77 @@ namespace NoFences.Properties {
                 return ResourceManager.GetString("SortAscending", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Appearance.
+        /// </summary>
+        internal static string AppearanceMenu {
+            get {
+                return ResourceManager.GetString("AppearanceMenu", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Title color….
+        /// </summary>
+        internal static string TitleColor {
+            get {
+                return ResourceManager.GetString("TitleColor", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Background opacity.
+        /// </summary>
+        internal static string BackgroundOpacity {
+            get {
+                return ResourceManager.GetString("BackgroundOpacity", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Low.
+        /// </summary>
+        internal static string OpacityLow {
+            get {
+                return ResourceManager.GetString("OpacityLow", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Medium.
+        /// </summary>
+        internal static string OpacityMedium {
+            get {
+                return ResourceManager.GetString("OpacityMedium", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to High.
+        /// </summary>
+        internal static string OpacityHigh {
+            get {
+                return ResourceManager.GetString("OpacityHigh", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Opaque.
+        /// </summary>
+        internal static string OpacityFull {
+            get {
+                return ResourceManager.GetString("OpacityFull", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Reset appearance.
+        /// </summary>
+        internal static string ResetAppearance {
+            get {
+                return ResourceManager.GetString("ResetAppearance", resourceCulture);
+            }
+        }
     }
 }

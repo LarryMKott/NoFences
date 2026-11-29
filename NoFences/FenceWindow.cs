@@ -99,6 +99,7 @@ namespace NoFences
             InitScale();
             ModernMenuTheme.Apply(appContextMenu);
             BuildSortMenu();
+            BuildAppearanceMenu();
             BuildLanguageMenu();
 
             this.MouseWheel += FenceWindow_MouseWheel;
@@ -302,11 +303,15 @@ namespace NoFences
             e.Graphics.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias;
             e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
 
-            // Background
-            e.Graphics.FillRectangle(new SolidBrush(Color.FromArgb(100, Color.Black)), ClientRectangle);
+            // 背景
+            int backAlpha = fenceInfo.BackgroundOpacity;
+            if (backAlpha < 0) backAlpha = 0;
+            if (backAlpha > 255) backAlpha = 255;
+            e.Graphics.FillRectangle(new SolidBrush(Color.FromArgb(backAlpha, Color.Black)), ClientRectangle);
 
-            // Title
-            e.Graphics.DrawString(Text, titleFont, Brushes.White, new PointF(Width / 2, titleOffset), new StringFormat { Alignment = StringAlignment.Center });
+            // 标题
+            Color titleColor = fenceInfo.TitleColorArgb == 0 ? Color.White : Color.FromArgb(fenceInfo.TitleColorArgb);
+            e.Graphics.DrawString(Text, titleFont, new SolidBrush(titleColor), new PointF(Width / 2, titleOffset), new StringFormat { Alignment = StringAlignment.Center });
             e.Graphics.FillRectangle(new SolidBrush(Color.FromArgb(50, Color.Black)), new RectangleF(0, 0, Width, titleHeight));
 
             // 条目
@@ -533,6 +538,82 @@ namespace NoFences
                     break;
             }
             return entries;
+        }
+
+        #endregion
+
+        #region 外观
+
+        private readonly List<ToolStripMenuItem> opacityItems = new List<ToolStripMenuItem>();
+
+        private void BuildAppearanceMenu()
+        {
+            var appearanceMenu = new ToolStripMenuItem(Resources.AppearanceMenu);
+
+            var titleColor = new ToolStripMenuItem(Resources.TitleColor);
+            titleColor.Click += delegate
+            {
+                using (var dialog = new ColorDialog())
+                {
+                    dialog.FullOpen = true;
+                    dialog.Color = fenceInfo.TitleColorArgb == 0 ? Color.White : Color.FromArgb(fenceInfo.TitleColorArgb);
+                    if (dialog.ShowDialog(this) == DialogResult.OK)
+                    {
+                        fenceInfo.TitleColorArgb = dialog.Color.ToArgb();
+                        Save();
+                        Refresh();
+                    }
+                }
+            };
+            appearanceMenu.DropDownItems.Add(titleColor);
+
+            var opacityMenu = new ToolStripMenuItem(Resources.BackgroundOpacity);
+            appearanceMenu.DropDownItems.Add(opacityMenu);
+            AddOpacityItem(opacityMenu, Resources.OpacityLow, 38);
+            AddOpacityItem(opacityMenu, Resources.OpacityMedium, 102);
+            AddOpacityItem(opacityMenu, Resources.OpacityHigh, 178);
+            AddOpacityItem(opacityMenu, Resources.OpacityFull, 255);
+            UpdateOpacityChecks();
+
+            var reset = new ToolStripMenuItem(Resources.ResetAppearance);
+            reset.Click += delegate
+            {
+                fenceInfo.TitleColorArgb = 0;
+                fenceInfo.BackgroundOpacity = 100;
+                UpdateOpacityChecks();
+                Save();
+                Refresh();
+            };
+            appearanceMenu.DropDownItems.Add(new ToolStripSeparator());
+            appearanceMenu.DropDownItems.Add(reset);
+
+            InsertBeforeSeparator(appearanceMenu);
+        }
+
+        private void AddOpacityItem(ToolStripDropDownItem parent, string label, int alpha)
+        {
+            var item = new ToolStripMenuItem(label) { Tag = alpha };
+            item.Click += delegate
+            {
+                fenceInfo.BackgroundOpacity = alpha;
+                UpdateOpacityChecks();
+                Save();
+                Refresh();
+            };
+            opacityItems.Add(item);
+            parent.DropDownItems.Add(item);
+        }
+
+        // 勾选与当前不透明度最接近的预设
+        private void UpdateOpacityChecks()
+        {
+            int[] presets = { 38, 102, 178, 255 };
+            int nearest = presets[0];
+            foreach (int preset in presets)
+                if (Math.Abs(preset - fenceInfo.BackgroundOpacity) < Math.Abs(nearest - fenceInfo.BackgroundOpacity))
+                    nearest = preset;
+            foreach (var item in opacityItems)
+                item.Checked = (int)item.Tag == nearest;
         }
 
         #endregion

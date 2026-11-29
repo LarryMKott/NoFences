@@ -168,4 +168,28 @@
   <data name="SortAscending" xml:space="preserve">
     <value>Ascending</value>
   </data>
+  <data name="AppearanceMenu" xml:space="preserve">
+    <value>Appearance</value>
+  </data>
+  <data name="TitleColor" xml:space="preserve">
+    <value>Title color…</value>
+  </data>
+  <data name="BackgroundOpacity" xml:space="preserve">
+    <value>Background opacity</value>
+  </data>
+  <data name="OpacityLow" xml:space="preserve">
+    <value>Low</value>
+  </data>
+  <data name="OpacityMedium" xml:space="preserve">
+    <value>Medium</value>
+  </data>
+  <data name="OpacityHigh" xml:space="preserve">
+    <value>High</value>
+  </data>
+  <data name="OpacityFull" xml:space="preserve">
+    <value>Opaque</value>
+  </data>
+  <data name="ResetAppearance" xml:space="preserve">
+    <value>Reset appearance</value>
+  </data>
 </root>

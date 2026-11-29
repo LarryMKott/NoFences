@@ -42,6 +42,12 @@ namespace NoFences.Model
         /// <summary>排序是否为升序。</summary>
         public bool SortAscending { get; set; } = true;
 
+        /// <summary>标题颜色（ARGB 整数），0 表示默认白色。</summary>
+        public int TitleColorArgb { get; set; }
+
+        /// <summary>背景黑色不透明度（0-255，默认 100）。</summary>
+        public int BackgroundOpacity { get; set; } = 100;
+
         public List<string> Files { get; set; } = new List<string>();
 
         public FenceInfo()
