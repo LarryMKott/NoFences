@@ -82,6 +82,7 @@
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="Util\AutoStartUtil.cs" />
     <Compile Include="Util\Extensions.cs" />
+    <Compile Include="Util\LayoutBackup.cs" />
     <Compile Include="Util\ThrottledExecution.cs" />
     <Compile Include="Util\ThumbnailProvider.cs" />
     <Compile Include="Win32\BlurUtil.cs" />
