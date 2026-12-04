@@ -40,6 +40,7 @@ namespace NoFences
 
             AppSettings.Load();
             AppSettings.ApplyCulture();
+            AppSettings.EnsurePageNamesLocalized();
 
             using (var mutex = new Mutex(true, "No_fences", out var createdNew))
             {
@@ -65,16 +66,24 @@ namespace NoFences
                     FenceManager.Instance.LoadFences();
                     if (Application.OpenForms.Count == 0)
                         FenceManager.Instance.CreateFence(Resources.FirstFenceName);
+                    // 启动后按当前分页过滤显示（非当前页的围栏先隐藏）
+                    ApplyPageVisibility();
 
                     CreateTrayIcon();
                     StartPrivacyMonitor();
+                    AutoRuleEngine.Start();
 
                     hotkeyWindow = new HotkeyWindow();
                     hotkeyWindow.HotkeyPressed += delegate { ToggleAllFences(); };
                     hotkeyWindow.PeekPressed += delegate { TogglePeek(); };
+                    hotkeyWindow.PageNextPressed += delegate { SwitchPageRelative(1); };
+                    hotkeyWindow.PagePrevPressed += delegate { SwitchPageRelative(-1); };
                     bool showHideRegistered = hotkeyWindow.Register(HotkeyWindow.ShowHideHotkeyId, AppSettings.Instance.ShowHideHotkey);
                     bool peekRegistered = hotkeyWindow.Register(HotkeyWindow.PeekHotkeyId, AppSettings.Instance.PeekHotkey);
                     NotifyHotkeyFailure(showHideRegistered, peekRegistered);
+                    // 翻页热键被占用时静默（固定键位，气泡反而打扰）
+                    hotkeyWindow.Register(HotkeyWindow.PageNextHotkeyId, "Ctrl+Alt+Right");
+                    hotkeyWindow.Register(HotkeyWindow.PagePrevHotkeyId, "Ctrl+Alt+Left");
                     hotkeyWindow.CommandReceived += delegate(int command)
                     {
                         if (command == DesktopInteraction.CommandToggleFences)
@@ -86,11 +95,17 @@ namespace NoFences
                                 FenceManager.Instance.CreateFence(Resources.NewFenceName, bounds);
                         }
                     };
+                    // 注入 UI 线程调度器：桌面交互的分层窗口操作须在 UI 线程执行
+                    var uiInvokerControl = new System.Windows.Forms.Control();
+                    _ = uiInvokerControl.Handle;   // 强制创建句柄（BeginInvoke 前置要求）
+                    DesktopInteraction.SetUiDispatcher(action => uiInvokerControl.BeginInvoke(action));
                     DesktopInteraction.Install(hotkeyWindow.Handle);
+                    Application.ApplicationExit += delegate { uiInvokerControl.Dispose(); };
 
                     Application.ApplicationExit += delegate
                     {
                         DesktopInteraction.Uninstall();
+                        AutoRuleEngine.Stop();
                         if (hotkeyWindow != null)
                         {
                             hotkeyWindow.Unregister();
@@ -172,6 +187,18 @@ namespace NoFences
             backdropMenu.DropDownItems.Add(blurItem);
             backdropMenu.DropDownItems.Add(micaItem);
 
+            // 桌面分页：下拉时动态重建（页可增删）
+            var pageTrayMenu = new ToolStripMenuItem(Resources.PageMenu);
+            pageTrayMenu.DropDownOpening += delegate { RebuildTrayPageMenu(pageTrayMenu); };
+
+            var taskbarItem = new ToolStripMenuItem(Resources.TaskbarItem) { CheckOnClick = true, Checked = AppSettings.Instance.FencesInTaskbar };
+            taskbarItem.Click += delegate
+            {
+                AppSettings.Instance.FencesInTaskbar = taskbarItem.Checked;
+                AppSettings.Instance.Save();
+                ApplyTaskbarSetting();
+            };
+
             var backupItem = new ToolStripMenuItem(Resources.BackupLayout);
             backupItem.Click += delegate
             {
@@ -225,6 +252,8 @@ namespace NoFences
                 dragCreateItem,
                 privacyItem,
                 backdropMenu,
+                pageTrayMenu,
+                taskbarItem,
                 new ToolStripSeparator(),
                 backupItem,
                 restoreItem,
@@ -235,7 +264,7 @@ namespace NoFences
             });
             trayMenu.Opening += delegate
             {
-                trayToggleButton.Text = AnyFenceVisible() ? Resources.TrayHideAll : Resources.TrayShowAll;
+                trayToggleButton.Text = fencesHidden ? Resources.TrayShowAll : Resources.TrayHideAll;
                 trayAutoStartItem.Checked = AutoStartUtil.IsEnabled();
                 quickHideItem.Checked = AppSettings.Instance.QuickHideOnDesktopDoubleClick;
                 foreach (var item in intervalItems)
@@ -244,6 +273,7 @@ namespace NoFences
                 privacyItem.Checked = AppSettings.Instance.PrivacyMode;
                 blurItem.Checked = !MicaEnabled();
                 micaItem.Checked = MicaEnabled();
+                taskbarItem.Checked = AppSettings.Instance.FencesInTaskbar;
             };
 
             trayIcon = new NotifyIcon
@@ -318,6 +348,87 @@ namespace NoFences
             return false;
         }
 
+        // 托盘「桌面分页」下拉：页列表 + 翻页/新建/重命名/删除
+        private static void RebuildTrayPageMenu(ToolStripDropDownItem parent)
+        {
+            parent.DropDownItems.Clear();
+            var pages = AppSettings.Instance.Pages;
+
+            for (int i = 0; i < pages.Count; i++)
+            {
+                int index = i;
+                var item = new ToolStripMenuItem(pages[i])
+                {
+                    Checked = index == AppSettings.Instance.ActivePage
+                };
+                item.Click += delegate { SwitchPage(index); };
+                parent.DropDownItems.Add(item);
+            }
+
+            parent.DropDownItems.Add(new ToolStripSeparator());
+
+            var nextItem = new ToolStripMenuItem(Resources.PageNext);
+            nextItem.Click += delegate { SwitchPageRelative(1); };
+            var prevItem = new ToolStripMenuItem(Resources.PagePrev);
+            prevItem.Click += delegate { SwitchPageRelative(-1); };
+            var newItem = new ToolStripMenuItem(Resources.PageNew);
+            newItem.Click += delegate
+            {
+                var dialog = new EditDialog(string.Format(Resources.PageDefaultName, pages.Count + 1));
+                if (dialog.ShowDialog() != DialogResult.OK)
+                    return;
+                string name = dialog.NewName.Trim();
+                if (name.Length == 0)
+                    return;
+                AppSettings.Instance.Pages.Add(name);
+                AppSettings.Instance.Save();
+            };
+            var renameItem = new ToolStripMenuItem(Resources.PageRename);
+            renameItem.Click += delegate
+            {
+                var dialog = new EditDialog(pages[AppSettings.Instance.ActivePage]);
+                if (dialog.ShowDialog() != DialogResult.OK)
+                    return;
+                string name = dialog.NewName.Trim();
+                if (name.Length == 0)
+                    return;
+                AppSettings.Instance.Pages[AppSettings.Instance.ActivePage] = name;
+                AppSettings.Instance.Save();
+            };
+            var deleteItem = new ToolStripMenuItem(Resources.PageDelete);
+            deleteItem.Enabled = pages.Count > 1;
+            deleteItem.Click += delegate { DeleteActivePage(); };
+
+            parent.DropDownItems.AddRange(new ToolStripItem[] { nextItem, prevItem, new ToolStripSeparator(), newItem, renameItem, deleteItem });
+        }
+
+        // 删除当前页：该页围栏回落到页 0，当前页切换到页 0
+        private static void DeleteActivePage()
+        {
+            var pages = AppSettings.Instance.Pages;
+            int removed = AppSettings.Instance.ActivePage;
+            if (pages.Count <= 1)
+                return;
+            pages.RemoveAt(removed);
+            foreach (Form form in Application.OpenForms)
+            {
+                FenceWindow fence = form as FenceWindow;
+                if (fence == null)
+                    continue;
+                if (fence.Page == removed)
+                {
+                    fence.SetPage(0);
+                }
+                else if (fence.Page > removed)
+                {
+                    fence.SetPage(fence.Page - 1);
+                }
+            }
+            AppSettings.Instance.ActivePage = 0;
+            AppSettings.Instance.Save();
+            ApplyPageVisibility();
+        }
+
         #region 隐私模式
 
         private static void StartPrivacyMonitor()
@@ -333,10 +444,14 @@ namespace NoFences
             bool masked = false;
             if (AppSettings.Instance.PrivacyMode)
             {
-                // 前台窗口不属于桌面时进入遮罩态
+                // 前台窗口不属于桌面时进入遮罩态；本进程窗口（围栏搜索输入等）视同桌面态
                 IntPtr foreground = WindowUtil.GetForegroundWindow();
                 string className = WindowUtil.GetWindowClassName(foreground);
-                bool desktopActive = foreground == WindowUtil.GetShellWindow() ||
+                uint foregroundPid;
+                WindowUtil.GetWindowThreadProcessId(foreground, out foregroundPid);
+                bool ownProcess = foregroundPid == (uint)System.Diagnostics.Process.GetCurrentProcess().Id;
+                bool desktopActive = ownProcess ||
+                    foreground == WindowUtil.GetShellWindow() ||
                     className == "Progman" || className == "WorkerW" ||
                     className == "SysListView32" || className == "SHELLDLL_DefView";
                 masked = !desktopActive;
@@ -354,19 +469,72 @@ namespace NoFences
 
         #endregion
 
+        // 全局隐藏标志：显隐与分页两个维度叠加（切换分页时尊重总开关）
+        private static bool fencesHidden;
+
         // 全局切换所有围栏的可见性（托盘与热键共用）
         private static void ToggleAllFences()
         {
-            bool anyVisible = AnyFenceVisible();
+            fencesHidden = !fencesHidden;
+            ApplyPageVisibility();
+        }
+
+        /// <summary>
+        /// 按当前分页与总开关过滤全部围栏可见性：
+        /// 总开关隐藏或围栏不在当前页 → Hide；否则 Show。
+        /// 分页切换、围栏移动到页、总开关切换共用这一个收敛点。
+        /// </summary>
+        public static void ApplyPageVisibility()
+        {
+            int page = AppSettings.Instance.ActivePage;
             foreach (Form form in Application.OpenForms)
             {
                 FenceWindow fence = form as FenceWindow;
                 if (fence == null)
                     continue;
-                if (anyVisible)
-                    fence.Hide();
-                else
+                if (fencesHidden || fence.Page != page)
+                {
+                    if (fence.Visible)
+                        fence.Hide();
+                }
+                else if (!fence.Visible)
+                {
                     fence.Show();
+                }
+            }
+        }
+
+        // 相对翻页（±1，循环），热键与托盘共用
+        private static void SwitchPageRelative(int delta)
+        {
+            var pages = AppSettings.Instance.Pages;
+            if (pages.Count == 0)
+                return;
+            int target = ((AppSettings.Instance.ActivePage + delta) % pages.Count + pages.Count) % pages.Count;
+            SwitchPage(target);
+        }
+
+        /// <summary>切换到指定分页：落盘、过滤围栏可见性并屏显页名。</summary>
+        public static void SwitchPage(int index)
+        {
+            var pages = AppSettings.Instance.Pages;
+            if (index < 0 || index >= pages.Count || index == AppSettings.Instance.ActivePage)
+                return;
+            AppSettings.Instance.ActivePage = index;
+            AppSettings.Instance.Save();
+            ApplyPageVisibility();
+            PageIndicator.ShowPage(pages[index]);
+        }
+
+        /// <summary>按全局设置把全部围栏注册/注销为任务栏应用窗口。</summary>
+        public static void ApplyTaskbarSetting()
+        {
+            bool visible = AppSettings.Instance.FencesInTaskbar;
+            foreach (Form form in Application.OpenForms)
+            {
+                FenceWindow fence = form as FenceWindow;
+                if (fence != null)
+                    WindowUtil.SetTaskbarPresence(fence.Handle, visible);
             }
         }
 

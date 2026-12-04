@@ -66,6 +66,12 @@ namespace NoFences.Model
         /// <summary>当前激活的标签页索引。</summary>
         public int ActiveTabIndex { get; set; }
 
+        /// <summary>所属桌面分页索引（0 = 默认页）。</summary>
+        public int Page { get; set; }
+
+        /// <summary>自动归位规则；null 表示未配置（不参与桌面新文件自动收纳）。</summary>
+        public AutoRuleInfo AutoRule { get; set; }
+
         // 兼容旧配置：无标签页时把既有条目迁移为第一个标签页（与 Files 同引用，保持互相镜像）
         public void EnsureTabs()
         {

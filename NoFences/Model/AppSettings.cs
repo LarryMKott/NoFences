@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Threading;
@@ -37,6 +38,15 @@ namespace NoFences.Model
 
         /// <summary>背景材质："blur"（默认）或 "mica"。</summary>
         public string Backdrop { get; set; }
+
+        /// <summary>桌面分页页名列表；至少一页（Load 时兜底）。</summary>
+        public List<string> Pages { get; set; } = new List<string>();
+
+        /// <summary>当前激活的桌面分页索引。</summary>
+        public int ActivePage { get; set; }
+
+        /// <summary>任务栏集成：围栏作为应用窗口出现在任务栏（带缩略图预览）。</summary>
+        public bool FencesInTaskbar { get; set; }
 
         // ---------- 数据目录解析 ----------
         // 数据目录按以下优先级确定（解析结果缓存，进程内不变）：
@@ -238,6 +248,10 @@ namespace NoFences.Model
                 Instance.PeekHotkey = "Ctrl+Alt+Space";
             if (Instance.Backdrop == null)
                 Instance.Backdrop = "blur";
+            if (Instance.Pages == null || Instance.Pages.Count == 0)
+                Instance.Pages = new List<string> { "Desktop" };
+            if (Instance.ActivePage < 0 || Instance.ActivePage >= Instance.Pages.Count)
+                Instance.ActivePage = 0;
         }
 
         public void Save()
@@ -260,6 +274,17 @@ namespace NoFences.Model
                     Thread.CurrentThread.CurrentUICulture = new CultureInfo("zh-CN");
                     break;
             }
+        }
+
+        /// <summary>
+        /// 语言确定后把内置默认页名本地化（只在页仍为 Load 兜底的 "Desktop" 时替换，
+        /// 用户已改过的页名不动）。须在 ApplyCulture 之后调用。
+        /// </summary>
+        public static void EnsurePageNamesLocalized()
+        {
+            var pages = Instance.Pages;
+            if (pages.Count == 1 && pages[0] == "Desktop")
+                pages[0] = Properties.Resources.PageDefaultName;
         }
     }
 }

@@ -213,4 +213,58 @@
   <data name="QuickMenuCopyPath" xml:space="preserve">
     <value>复制文件地址</value>
   </data>
+  <data name="SearchNoMatches" xml:space="preserve">
+    <value>没有匹配的条目</value>
+  </data>
+  <data name="AutoRuleMenu" xml:space="preserve">
+    <value>自动归类</value>
+  </data>
+  <data name="AutoRuleEnable" xml:space="preserve">
+    <value>按扩展名自动收纳</value>
+  </data>
+  <data name="AutoRuleCustom" xml:space="preserve">
+    <value>自定义扩展名...</value>
+  </data>
+  <data name="AutoRuleCustomTitle" xml:space="preserve">
+    <value>自定义扩展名</value>
+  </data>
+  <data name="PageMenu" xml:space="preserve">
+    <value>分页</value>
+  </data>
+  <data name="PageNew" xml:space="preserve">
+    <value>新建分页</value>
+  </data>
+  <data name="PageRename" xml:space="preserve">
+    <value>重命名分页</value>
+  </data>
+  <data name="PageDelete" xml:space="preserve">
+    <value>删除分页</value>
+  </data>
+  <data name="PageNext" xml:space="preserve">
+    <value>下一分页</value>
+  </data>
+  <data name="PagePrev" xml:space="preserve">
+    <value>上一分页</value>
+  </data>
+  <data name="PageDefaultName" xml:space="preserve">
+    <value>分页</value>
+  </data>
+  <data name="TaskbarItem" xml:space="preserve">
+    <value>在任务栏显示围栏</value>
+  </data>
+  <data name="AutoRuleDocuments" xml:space="preserve">
+    <value>文档</value>
+  </data>
+  <data name="AutoRuleImages" xml:space="preserve">
+    <value>图片</value>
+  </data>
+  <data name="AutoRuleMusic" xml:space="preserve">
+    <value>音乐</value>
+  </data>
+  <data name="AutoRuleVideos" xml:space="preserve">
+    <value>视频</value>
+  </data>
+  <data name="AutoRuleArchives" xml:space="preserve">
+    <value>压缩包</value>
+  </data>
 </root>

@@ -315,4 +315,58 @@
   <data name="QuickMenuCopyPath" xml:space="preserve">
     <value>Copy path</value>
   </data>
+  <data name="SearchNoMatches" xml:space="preserve">
+    <value>No matching items</value>
+  </data>
+  <data name="AutoRuleMenu" xml:space="preserve">
+    <value>Auto-categorize</value>
+  </data>
+  <data name="AutoRuleEnable" xml:space="preserve">
+    <value>Enable auto-move by extension</value>
+  </data>
+  <data name="AutoRuleCustom" xml:space="preserve">
+    <value>Custom extensions...</value>
+  </data>
+  <data name="AutoRuleCustomTitle" xml:space="preserve">
+    <value>Custom extensions</value>
+  </data>
+  <data name="PageMenu" xml:space="preserve">
+    <value>Pages</value>
+  </data>
+  <data name="PageNew" xml:space="preserve">
+    <value>New page</value>
+  </data>
+  <data name="PageRename" xml:space="preserve">
+    <value>Rename page</value>
+  </data>
+  <data name="PageDelete" xml:space="preserve">
+    <value>Delete page</value>
+  </data>
+  <data name="PageNext" xml:space="preserve">
+    <value>Next page</value>
+  </data>
+  <data name="PagePrev" xml:space="preserve">
+    <value>Previous page</value>
+  </data>
+  <data name="PageDefaultName" xml:space="preserve">
+    <value>Page</value>
+  </data>
+  <data name="TaskbarItem" xml:space="preserve">
+    <value>Show fences in taskbar</value>
+  </data>
+  <data name="AutoRuleDocuments" xml:space="preserve">
+    <value>Documents</value>
+  </data>
+  <data name="AutoRuleImages" xml:space="preserve">
+    <value>Images</value>
+  </data>
+  <data name="AutoRuleMusic" xml:space="preserve">
+    <value>Music</value>
+  </data>
+  <data name="AutoRuleVideos" xml:space="preserve">
+    <value>Videos</value>
+  </data>
+  <data name="AutoRuleArchives" xml:space="preserve">
+    <value>Archives</value>
+  </data>
 </root>

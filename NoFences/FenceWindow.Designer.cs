@@ -39,8 +39,20 @@
             this.toolStripSeparator1 = new System.Windows.Forms.ToolStripSeparator();
             this.newFenceToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.exitToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            this.searchTextBox = new System.Windows.Forms.TextBox();
             this.appContextMenu.SuspendLayout();
             this.SuspendLayout();
+            //
+            // searchTextBox
+            //
+            this.searchTextBox.BackColor = System.Drawing.Color.FromArgb(45, 45, 45);
+            this.searchTextBox.BorderStyle = System.Windows.Forms.BorderStyle.None;
+            this.searchTextBox.ForeColor = System.Drawing.Color.White;
+            this.searchTextBox.HideSelection = false;
+            this.searchTextBox.Name = "searchTextBox";
+            this.searchTextBox.Visible = false;
+            this.searchTextBox.TextChanged += new System.EventHandler(this.SearchTextBox_TextChanged);
+            this.searchTextBox.KeyDown += new System.Windows.Forms.KeyEventHandler(this.SearchTextBox_KeyDown);
             // 
             // appContextMenu
             // 
@@ -133,6 +145,7 @@
             this.MouseMove += new System.Windows.Forms.MouseEventHandler(this.FenceWindow_MouseMove);
             this.Resize += new System.EventHandler(this.FenceWindow_Resize);
             this.appContextMenu.ResumeLayout(false);
+            this.Controls.Add(this.searchTextBox);
             this.ResumeLayout(false);
 
         }
@@ -148,6 +161,7 @@
         private System.Windows.Forms.ToolStripMenuItem deleteItemToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem newFenceToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem titleSizeToolStripMenuItem;
+        private System.Windows.Forms.TextBox searchTextBox;
     }
 }
 

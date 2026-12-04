@@ -114,6 +114,26 @@ namespace NoFences.Win32
         [DllImport("user32.dll")]
         private static extern short GetAsyncKeyState(int vKey);
 
+        [StructLayout(LayoutKind.Sequential)]
+        private struct NativeMessage
+        {
+            public IntPtr handle;
+            public uint msg;
+            public IntPtr wParam;
+            public IntPtr lParam;
+            public uint time;
+            public int ptX, ptY;
+        }
+
+        [DllImport("user32.dll")]
+        private static extern int GetMessage(out NativeMessage msg, IntPtr hWnd, uint min, uint max);
+        [DllImport("user32.dll")]
+        private static extern bool TranslateMessage(ref NativeMessage msg);
+        [DllImport("user32.dll")]
+        private static extern IntPtr DispatchMessage(ref NativeMessage msg);
+        [DllImport("user32.dll")]
+        private static extern bool PostThreadMessage(int threadId, uint msg, IntPtr wParam, IntPtr lParam);
+
         [DllImport("user32.dll")]
         private static extern bool PostMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
 
@@ -154,11 +174,34 @@ namespace NoFences.Win32
         // 钩子回调委托必须常驻引用：若依赖调用点临时委托，GC 回收后钩子会静默失效
         private static readonly LowLevelMouseProc HookProcThunk = HookProc;
 
+        // UI 线程调度器（Program 安装时注入，借 Application 主窗口的 BeginInvoke）。
+        // 分层窗口的创建/更新/隐藏必须在 UI 线程执行：钩子线程无消息泵，
+        // CreateWindowEx 会挂起直到 LowLevelHooksTimeout 超时，钩子被系统静默
+        // 摘除（表现即拖拽移动全部丢失、框选建栏不生效）。
+        private static Action<System.Windows.Forms.MethodInvoker> uiDispatcher;
+
+        /// <summary>注入 UI 线程调度器（须在 Install 前调用）。</summary>
+        public static void SetUiDispatcher(Action<System.Windows.Forms.MethodInvoker> dispatcher)
+        {
+            uiDispatcher = dispatcher;
+        }
+
+        // 钩子必须装在专用线程：LL 钩子回调跑在安装线程上且要求该线程持续泵
+        // 消息。原实现装在 UI 主线程——UI 忙碌（窗口创建/大位图更新/模态）
+        // 超过 LowLevelHooksTimeout 即被系统静默摘钩，拖拽框选随之失效。
+        private static System.Threading.Thread hookThread;
+        private static System.Threading.ManualResetEvent hookThreadReady;
+
         /// <summary>安装低级鼠标钩子；命令经 UI 消息窗口投递（1=切换围栏，2=框选建栏）。</summary>
         public static void Install(IntPtr uiMessageWindow)
         {
             uiWindowHandle = uiMessageWindow;
-            hookHandle = SetWindowsHookEx(WH_MOUSE_LL, HookProcThunk, IntPtr.Zero, 0);
+            hookThreadReady = new System.Threading.ManualResetEvent(false);
+            hookThread = new System.Threading.Thread(HookThreadProc);
+            hookThread.IsBackground = true;
+            hookThread.Name = "NoFences.MouseHook";
+            hookThread.Start();
+            hookThreadReady.WaitOne(5000);
 
             // 图标矩形缓存在后台线程定时刷新：钩子回调与 UI 线程都只读快照。
             // 若在钩子线程或 UI 线程上刷新（几十次跨进程 SendMessage），一旦耗时
@@ -174,6 +217,21 @@ namespace NoFences.Win32
 
         public static void Uninstall()
         {
+            // 先结束钩子线程（PostThreadMessage WM_QUIT），再摘钩
+            if (hookThread != null)
+            {
+                PostThreadMessage(hookThread.ManagedThreadId, 0x0012, IntPtr.Zero, IntPtr.Zero);   // WM_QUIT
+                hookThread.Join(2000);
+                hookThread = null;
+            }
+            if (hookHandle != IntPtr.Zero)
+                UnhookWindowsHookEx(hookHandle);
+            hookHandle = IntPtr.Zero;
+            if (rubberBandWindow != IntPtr.Zero)
+            {
+                DestroyWindow(rubberBandWindow);
+                rubberBandWindow = IntPtr.Zero;
+            }
             if (cacheTimer != null)
             {
                 cacheTimer.Dispose();
@@ -192,18 +250,30 @@ namespace NoFences.Win32
             return rect;
         }
 
+        // 钩子专用线程主体：创建钩子后持续泵消息
+        private static void HookThreadProc()
+        {
+            hookHandle = SetWindowsHookEx(WH_MOUSE_LL, HookProcThunk, IntPtr.Zero, 0);
+            hookThreadReady.Set();
+            var msg = new NativeMessage();
+            while (GetMessage(out msg, IntPtr.Zero, 0, 0) > 0)
+            {
+                TranslateMessage(ref msg);
+                DispatchMessage(ref msg);
+            }
+        }
+
         private static IntPtr HookProc(int nCode, IntPtr wParam, IntPtr lParam)
         {
             if (nCode >= 0)
             {
                 MSLLHOOKSTRUCT info = (MSLLHOOKSTRUCT)Marshal.PtrToStructure(lParam, typeof(MSLLHOOKSTRUCT));
                 if (HandleMouse(wParam.ToInt32(), info))
-                    return (IntPtr)1;   // 吞掉消息：框选建栏期间屏蔽桌面自身的框选
+                    return (IntPtr)1;
             }
             return CallNextHookEx(hookHandle, nCode, wParam, lParam);
         }
 
-        // 返回 true 表示吞掉该鼠标消息
         private static bool HandleMouse(int msg, MSLLHOOKSTRUCT info)
         {
             var pt = new Point(info.pt.x, info.pt.y);
@@ -211,7 +281,8 @@ namespace NoFences.Win32
             {
                 case WM_LBUTTONDOWN:
                     {
-                        bool blank = IsBlankDesktopPoint(pt);
+                        bool blank = true;   // 临时：短路诊断
+                        // bool blank = IsBlankDesktopPoint(pt);
                         // 双击间隔可由设置调整（毫秒），0 表示跟随系统双击时间
                         int intervalMs = AppSettings.Instance.QuickHideDoubleClickIntervalMs;
                         if (intervalMs <= 0)
@@ -236,7 +307,7 @@ namespace NoFences.Win32
                             dragSelecting = true;
                             dragOrigin = pt;
                             dragCurrent = pt;
-                            return true;    // 拦截按下，避免桌面图标自身的框选
+                            return false;   // 临时：放行 DOWN 以测试 MOVE 是否因此到达
                         }
                         return false;
                     }
@@ -255,11 +326,10 @@ namespace NoFences.Win32
                     if (dragSelecting)
                     {
                         EraseRubberBand();
-                        if (rubberBandWindow != IntPtr.Zero)
-                        {
-                            DestroyWindow(rubberBandWindow);
-                            rubberBandWindow = IntPtr.Zero;
-                        }
+                        IntPtr win = rubberBandWindow;
+                        rubberBandWindow = IntPtr.Zero;
+                        if (win != IntPtr.Zero)
+                            PostUI(delegate { DestroyWindow(win); });
                         dragSelecting = false;
                         Rectangle rect = Normalize(dragOrigin, dragCurrent);
                         if (rect.Width >= 80 && rect.Height >= 80)
@@ -605,17 +675,29 @@ namespace NoFences.Win32
         private static void DrawRubberBand()
         {
             Rectangle rect = Normalize(dragOrigin, dragCurrent);
-            DrawRubberBandFrame(rect);
             rubberBand = rect;
+            // 分层窗口操作投递 UI 线程（钩子线程禁止创建/更新窗口）
+            PostUI(delegate { DrawRubberBandFrame(rect); });
         }
 
         private static void EraseRubberBand()
         {
             if (rubberBand.HasValue)
             {
-                HideRubberBandWindow();
                 rubberBand = null;
+                PostUI(HideRubberBandWindow);
             }
+        }
+
+        // 把分层窗口操作投递到 UI 线程；失败（应用退出中）静默
+        private static void PostUI(System.Windows.Forms.MethodInvoker action)
+        {
+            var dispatcher = uiDispatcher;
+            if (dispatcher == null)
+                return;
+            try { dispatcher(action); }
+            catch (System.ComponentModel.InvalidAsynchronousStateException) { }   // 句柄已失效（应用退出中）
+            catch (ObjectDisposedException) { }
         }
 
         private static RECT ToRect(Rectangle rect)

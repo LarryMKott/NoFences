@@ -201,5 +201,31 @@ namespace NoFences.Win32
             exStyle |= (int)ExtendedWindowStyles.WS_EX_TOOLWINDOW;
             SetWindowLong(Handle, (int)GetWindowLongFields.GWL_EXSTYLE, (IntPtr)exStyle);
         }
+
+        public const int WS_EX_APPWINDOW = 0x00040000;
+
+        /// <summary>
+        /// 任务栏集成：开 = 摘掉 TOOLWINDOW 并挂 APPWINDOW，围栏成为任务栏应用窗口
+        /// （获得按钮与 DWM 缩略图预览）；关 = 恢复默认的贴桌隐藏样式。
+        /// </summary>
+        public static void SetTaskbarPresence(IntPtr handle, bool visible)
+        {
+            int exStyle = (int)GetWindowLong(handle, (int)GetWindowLongFields.GWL_EXSTYLE);
+            int newStyle;
+            if (visible)
+            {
+                newStyle = (exStyle & ~(int)ExtendedWindowStyles.WS_EX_TOOLWINDOW) | WS_EX_APPWINDOW;
+            }
+            else
+            {
+                newStyle = (exStyle & ~WS_EX_APPWINDOW) | (int)ExtendedWindowStyles.WS_EX_TOOLWINDOW;
+            }
+            if (newStyle != exStyle)
+                SetWindowLong(handle, (int)GetWindowLongFields.GWL_EXSTYLE, (IntPtr)newStyle);
+            SetWindowPos(handle, IntPtr.Zero, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | 0x0040 /*SWP_FRAMECHANGED*/);
+        }
+
+        [DllImport("user32.dll")]
+        public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
     }
 }

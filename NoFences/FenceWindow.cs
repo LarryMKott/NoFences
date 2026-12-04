@@ -71,9 +71,28 @@ namespace NoFences
         private List<FenceEntry> portalEntries = new List<FenceEntry>();
         private bool portalUnavailable;
 
+        // 围栏内快速搜索状态
+        private bool searchMode;
+        private Rectangle searchIconRect;      // 标题栏右侧放大镜命中区（设备像素）
+        private Rectangle searchClearRect;     // 搜索模式下 × 关闭按钮命中区
+        private Rectangle searchBoxRect;       // 搜索胶囊底（含 TextBox 区域）
+
         private bool IsPortal
         {
             get { return !string.IsNullOrEmpty(fenceInfo.PortalPath); }
+        }
+
+        /// <summary>所属分页索引（转发 fenceInfo.Page，供分页可见性过滤）。</summary>
+        public int Page
+        {
+            get { return fenceInfo.Page; }
+            set { fenceInfo.Page = value; }
+        }
+
+        /// <summary>围栏 Id（自动归位引擎等外部组件定位窗口用）。</summary>
+        public Guid FenceId
+        {
+            get { return fenceInfo.Id; }
         }
 
         // 围栏已被移除（或应用正因恢复布局而退出）时抑制一切保存，
@@ -154,8 +173,11 @@ namespace NoFences
             BuildSortMenu();
             BuildAppearanceMenu();
             BuildPortalMenu();
+            BuildAutoRuleMenu();
             BuildTabMenu();
             BuildLanguageMenu();
+            BuildPageMenu();
+            UpdateAutoRuleChecks();
 
             this.MouseWheel += FenceWindow_MouseWheel;
             this.MouseDown += FenceWindow_MouseDown;
@@ -176,6 +198,22 @@ namespace NoFences
             lockedToolStripMenuItem.Checked = fenceInfo.Locked;
             minifyToolStripMenuItem.Checked = fenceInfo.CanMinify;
             Minify();
+
+            // 任务栏集成：按全局设置把围栏注册为应用窗口（带缩略图预览）
+            if (AppSettings.Instance.FencesInTaskbar)
+                WindowUtil.SetTaskbarPresence(Handle, true);
+        }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            base.OnFormClosing(e);
+            // 任务栏「关闭窗口」/系统关机流程之外的用户关闭都转为隐藏：
+            // 围栏的数据模型要求窗口存活（关闭即删除元数据），只能经右键「移除桌面分区」走 removed 流程
+            if (!removed && e.CloseReason != CloseReason.WindowsShutDown && e.CloseReason != CloseReason.TaskManagerClosing)
+            {
+                e.Cancel = true;
+                Hide();
+            }
         }
 
         protected override void WndProc(ref Message m)
@@ -237,8 +275,15 @@ namespace NoFences
 
                 if ((int)m.Result == HTCLIENT && pt.Y < titleHeight)     // drag the form
                 {
-                    m.Result = (IntPtr)HTCAPTION;
-                    FenceWindow_MouseEnter(null, null);
+                    // 搜索图标/× 按钮与搜索输入框区域保持 HTCLIENT，让点击进入控件而不是拖动
+                    bool keepClient = searchMode
+                        ? searchBoxRect.Contains(pt) || searchClearRect.Contains(pt)
+                        : searchIconRect.Contains(pt);
+                    if (!keepClient)
+                    {
+                        m.Result = (IntPtr)HTCAPTION;
+                        FenceWindow_MouseEnter(null, null);
+                    }
                 }
 
                 if (pt.X < edgeZone && pt.Y < edgeZone)
@@ -286,6 +331,10 @@ namespace NoFences
             portalChangeItem.Visible = IsPortal;
             portalRemoveItem.Visible = IsPortal;
             portalUpItem.Visible = IsPortal && Directory.GetParent(fenceInfo.PortalPath) != null;
+            // 门户围栏的内容由目录决定，自动归位无意义
+            autoRuleMenu.Visible = !IsPortal;
+            // 只剩一页时“移动到页”没有意义
+            pageMenu.Visible = AppSettings.Instance.Pages.Count > 1;
         }
 
         private void FenceWindow_DragEnter(object sender, DragEventArgs e)
@@ -441,7 +490,8 @@ namespace NoFences
 
         private void Minify()
         {
-            if (minifyToolStripMenuItem.Checked && !isMinified)
+            // 搜索输入进行中不收起，避免输入框随围栏一起缩起
+            if (minifyToolStripMenuItem.Checked && !isMinified && !searchMode)
             {
                 isMinified = true;
                 prevHeight = Height;
@@ -512,15 +562,25 @@ namespace NoFences
                 e.Graphics.FillRectangle(new SolidBrush(Color.FromArgb(backAlpha, Color.Black)), ClientRectangle);
             }
 
-            // 标题
+            // 标题栏底色遮罩
             bool lightText = !mica || ModernMenuTheme.IsDark;
             Color titleColor;
             if (fenceInfo.TitleColorArgb != 0)
                 titleColor = Color.FromArgb(fenceInfo.TitleColorArgb);
             else
                 titleColor = lightText ? Color.White : Color.FromArgb(27, 27, 27);
-            e.Graphics.DrawString(Text, titleFont, new SolidBrush(titleColor), new PointF(Width / 2, titleOffset), new StringFormat { Alignment = StringAlignment.Center });
             e.Graphics.FillRectangle(new SolidBrush(Color.FromArgb(50, Color.Black)), new RectangleF(0, 0, Width, titleHeight));
+
+            // 标题区：搜索模式显示胶囊输入框，否则显示标题文字 + 放大镜入口
+            if (searchMode)
+                DrawSearchMode(e.Graphics, titleColor, lightText);
+            else
+            {
+                // 居中区域让出右侧图标区，避免长标题与图标重叠
+                int centerWidth = Width - titleHeight;
+                e.Graphics.DrawString(Text, titleFont, new SolidBrush(titleColor), new PointF(centerWidth / 2, titleOffset), new StringFormat { Alignment = StringAlignment.Center });
+                DrawSearchIcon(e.Graphics, titleColor, lightText);
+            }
 
             // 标签条（多标签时显示在标题栏下方）
             tabRects.Clear();
@@ -566,6 +626,10 @@ namespace NoFences
                         y += itemHeight + itemGapY;
                     }
                 }
+
+                // 搜索词非空且无匹配：显示占位提示
+                if (searchMode && !string.IsNullOrEmpty(SearchText) && entries.Count == 0)
+                    e.Graphics.DrawString(Resources.SearchNoMatches, iconFont, new SolidBrush(EntryTextColor()), new PointF(Width / 2, entriesTop + itemPadding), new StringFormat { Alignment = StringAlignment.Center });
             }
 
             if (IsPortal && portalUnavailable)
@@ -602,9 +666,169 @@ namespace NoFences
             hasHoverUpdated = false;
         }
 
-        private void RenderEntry(Graphics g, FenceEntry entry, int x, int y)
+        #region 围栏内搜索
+
+        private Font searchGlyphFont;
+
+        // 标题栏图标字形字体：Win11 用 Segoe Fluent Icons，旧系统回退 Segoe MDL2 Assets
+        private Font GetGlyphFont(int sizePx)
         {
-            var icon = entry.ExtractIcon(thumbnailProvider, iconSize);
+            if (searchGlyphFont == null || searchGlyphFont.Size != sizePx)
+            {
+                string family = "Segoe Fluent Icons";
+                try
+                {
+                    if (!IsFontFamilyAvailable(family))
+                        family = "Segoe MDL2 Assets";
+                }
+                catch
+                {
+                    family = "Segoe MDL2 Assets";
+                }
+                try
+                {
+                    searchGlyphFont = new Font(family, sizePx, GraphicsUnit.Pixel);
+                }
+                catch
+                {
+                    searchGlyphFont = new Font(FontFamily.GenericSansSerif, sizePx, GraphicsUnit.Pixel);
+                }
+            }
+            return searchGlyphFont;
+        }
+
+        private static bool IsFontFamilyAvailable(string family)
+        {
+            using (var test = new Font(family, 10))
+                return string.Equals(test.FontFamily.Name, family, StringComparison.OrdinalIgnoreCase);
+        }
+
+        // 搜索命中矩形：标题栏右侧方形区域
+        private void UpdateSearchRects()
+        {
+            searchIconRect = new Rectangle(Width - titleHeight, 0, titleHeight, titleHeight);
+            int boxHeight = Math.Min(titleHeight - ScalePixels(8, dpiScale), ScalePixels(26, dpiScale));
+            if (boxHeight < ScalePixels(18, dpiScale))
+                boxHeight = ScalePixels(18, dpiScale);
+            searchBoxRect = new Rectangle(
+                itemPadding,
+                (titleHeight - boxHeight) / 2,
+                Math.Max(ScalePixels(60, dpiScale), Width - titleHeight - itemPadding * 2),
+                boxHeight);
+            searchClearRect = new Rectangle(searchBoxRect.Right - boxHeight, searchBoxRect.Y, boxHeight, boxHeight);
+        }
+
+        private void DrawSearchIcon(Graphics g, Color titleColor, bool lightText)
+        {
+            UpdateSearchRects();
+            Color iconColor = Color.FromArgb(170, titleColor);
+            var mouse = PointToClient(MousePosition);
+            if (searchIconRect.Contains(mouse))
+                iconColor = titleColor;
+            using (var brush = new SolidBrush(iconColor))
+                g.DrawString("\uE721", GetGlyphFont(titleHeight / 2), brush, searchIconRect,
+                    new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center });
+        }
+
+        // 搜索模式标题栏：胶囊输入底 + × 退出按钮；TextBox 覆盖在胶囊上
+        private void DrawSearchMode(Graphics g, Color titleColor, bool lightText)
+        {
+            UpdateSearchRects();
+            Color boxBack = lightText ? Color.FromArgb(45, 45, 45) : Color.FromArgb(245, 245, 245);
+            Color boxText = lightText ? Color.White : Color.FromArgb(27, 27, 27);
+            using (GraphicsPath path = RoundedRect(searchBoxRect, searchBoxRect.Height / 2))
+            using (var brush = new SolidBrush(boxBack))
+                g.FillPath(brush, path);
+
+            searchTextBox.BackColor = boxBack;
+            searchTextBox.ForeColor = boxText;
+            LayoutSearchBox();
+
+            // × 退出按钮
+            using (var brush = new SolidBrush(Color.FromArgb(180, boxText)))
+                g.DrawString("\uE8BB", GetGlyphFont(searchClearRect.Height / 3), brush, searchClearRect,
+                    new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center });
+        }
+
+        // 把 TextBox 放进胶囊（随标题高度/DPI/窗宽变化重定位）
+        private void LayoutSearchBox()
+        {
+            if (!searchMode || searchTextBox == null)
+                return;
+            int pad = ScalePixels(6, dpiScale);
+            int boxH = searchTextBox.Height;
+            searchTextBox.SetBounds(
+                searchBoxRect.X + pad,
+                searchBoxRect.Y + (searchBoxRect.Height - boxH) / 2,
+                Math.Max(ScalePixels(40, dpiScale), searchClearRect.X - searchBoxRect.X - pad * 2),
+                boxH);
+        }
+
+        private void EnterSearchMode()
+        {
+            if (searchMode)
+                return;
+            searchMode = true;
+            UpdateSearchRects();
+            searchTextBox.SetBounds(
+                searchBoxRect.X + ScalePixels(6, dpiScale),
+                searchBoxRect.Y + (searchBoxRect.Height - searchTextBox.Height) / 2,
+                Math.Max(ScalePixels(40, dpiScale), searchClearRect.X - searchBoxRect.X - ScalePixels(12, dpiScale)),
+                searchTextBox.Height);
+            searchTextBox.Visible = true;
+            searchTextBox.BringToFront();
+            searchTextBox.Focus();
+            Refresh();
+        }
+
+        private void ExitSearchMode()
+        {
+            if (!searchMode)
+                return;
+            searchMode = false;
+            searchTextBox.Visible = false;
+            searchTextBox.Clear();
+            scrollOffset = 0;
+            Refresh();
+        }
+
+        private void SearchTextBox_TextChanged(object sender, EventArgs e)
+        {
+            scrollOffset = 0;   // 结果集变化后回到顶部，避免停在空白区
+            Refresh();
+        }
+
+        private void SearchTextBox_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.Escape)
+            {
+                ExitSearchMode();
+                e.Handled = true;
+                e.SuppressKeyPress = true;
+            }
+        }
+
+        // 当前搜索词（非搜索模式为空）
+        private string SearchText
+        {
+            get { return searchMode ? searchTextBox.Text.Trim() : null; }
+        }
+
+        #endregion
+
+        // 围栏激活时 Ctrl+F 快速进入搜索（Enter 由 TextBox 自身处理，Esc 在其 KeyDown 退出）
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            if (keyData == (Keys.Control | Keys.F) && !searchMode && !lockedToolStripMenuItem.Checked)
+            {
+                EnterSearchMode();
+                return true;
+            }
+            return base.ProcessCmdKey(ref msg, keyData);
+        }
+
+        private void RenderEntry(Graphics g, FenceEntry entry, int x, int y)
+        {            var icon = entry.ExtractIcon(thumbnailProvider, iconSize);
             var name = entry.Name;
 
             var textPosition = new PointF(x, y + icon.Height + 5);
@@ -664,8 +888,13 @@ namespace NoFences
             }
 
             g.DrawIcon(icon, x + itemWidth / 2 - icon.Width / 2, y);
+            // 搜索模式下命中条目用强调色标记，其余保持常规双色阴影文字
+            Color textMain = EntryTextColor();
+            string keyword = SearchText;
+            if (!string.IsNullOrEmpty(keyword))
+                textMain = Color.FromArgb(255, 130, 200, 255);
             g.DrawString(name, iconFont, new SolidBrush(Color.FromArgb(180, 15, 15, 15)), new RectangleF(textPosition.Move(shadowDist, shadowDist), textMaxSize), stringFormat);
-            g.DrawString(name, iconFont, new SolidBrush(EntryTextColor()), new RectangleF(textPosition, textMaxSize), stringFormat);
+            g.DrawString(name, iconFont, new SolidBrush(textMain), new RectangleF(textPosition, textMaxSize), stringFormat);
         }
 
         // 条目文字颜色：Mica 亮色主题下用深色文字，其余保持白色
@@ -745,10 +974,19 @@ namespace NoFences
             parent.DropDownItems.Add(item);
         }
 
-        // 当前应显示的条目（普通围栏来自持久化列表，门户围栏来自实时目录枚举）
+        // 当前应显示的条目（普通围栏来自持久化列表，门户围栏来自实时目录枚举；搜索词非空时过滤）
         private IEnumerable<FenceEntry> GetDisplayEntries()
         {
             List<FenceEntry> entries = IsPortal ? portalEntries : LoadFenceEntries();
+            string keyword = SearchText;
+            if (!string.IsNullOrEmpty(keyword))
+            {
+                var filtered = new List<FenceEntry>();
+                foreach (var entry in entries)
+                    if (entry.Name.IndexOf(keyword, StringComparison.CurrentCultureIgnoreCase) >= 0)
+                        filtered.Add(entry);
+                entries = filtered;
+            }
             return SortEntries(entries);
         }
 
@@ -1135,6 +1373,130 @@ namespace NoFences
 
         #endregion
 
+        #region 自动归位
+
+        private ToolStripMenuItem autoRuleMenu;
+        private ToolStripMenuItem autoRuleEnableItem;
+        private readonly List<ToolStripMenuItem> autoRulePresetItems = new List<ToolStripMenuItem>();
+
+        // 预设规则（标签 → 分号分隔扩展名）
+        private static readonly string[][] AutoRulePresets = new[]
+        {
+            new[] { "Documents", ".doc;.docx;.xls;.xlsx;.ppt;.pptx;.pdf;.txt;.md;.rtf" },
+            new[] { "Images",    ".jpg;.jpeg;.png;.gif;.bmp;.webp;.svg;.heic;.ico" },
+            new[] { "Music",     ".mp3;.wav;.flac;.aac;.ogg;.m4a;.wma" },
+            new[] { "Videos",    ".mp4;.mkv;.avi;.mov;.wmv;.webm;.m4v" },
+            new[] { "Archives",  ".zip;.rar;.7z;.tar;.gz;.iso" }
+        };
+
+        private void BuildAutoRuleMenu()
+        {
+            autoRuleMenu = new ToolStripMenuItem(Resources.AutoRuleMenu);
+
+            autoRuleEnableItem = new ToolStripMenuItem(Resources.AutoRuleEnable)
+            {
+                CheckOnClick = true,
+                Checked = fenceInfo.AutoRule != null && fenceInfo.AutoRule.Enabled
+            };
+            autoRuleEnableItem.Click += delegate
+            {
+                EnsureAutoRule();
+                fenceInfo.AutoRule.Enabled = autoRuleEnableItem.Checked;
+                Save();
+            };
+            autoRuleMenu.DropDownItems.Add(autoRuleEnableItem);
+            autoRuleMenu.DropDownItems.Add(new ToolStripSeparator());
+
+            foreach (var preset in AutoRulePresets)
+            {
+                var item = new ToolStripMenuItem(Resources.ResourceManager.GetString("AutoRule" + preset[0])) { Tag = preset[1] };
+                item.Click += delegate
+                {
+                    EnsureAutoRule();
+                    fenceInfo.AutoRule.Pattern = (string)item.Tag;
+                    fenceInfo.AutoRule.Enabled = true;
+                    autoRuleEnableItem.Checked = true;
+                    UpdateAutoRuleChecks();
+                    Save();
+                };
+                autoRulePresetItems.Add(item);
+                autoRuleMenu.DropDownItems.Add(item);
+            }
+
+            var customItem = new ToolStripMenuItem(Resources.AutoRuleCustom);
+            customItem.Click += delegate
+            {
+                EnsureAutoRule();
+                var dialog = new EditDialog(fenceInfo.AutoRule.Pattern);
+                dialog.Text = Resources.AutoRuleCustomTitle;
+                if (dialog.ShowDialog(this) == DialogResult.OK)
+                {
+                    fenceInfo.AutoRule.Pattern = dialog.NewName.Trim().ToLowerInvariant();
+                    fenceInfo.AutoRule.Enabled = fenceInfo.AutoRule.Pattern.Length > 0;
+                    autoRuleEnableItem.Checked = fenceInfo.AutoRule.Enabled;
+                    UpdateAutoRuleChecks();
+                    Save();
+                }
+            };
+            autoRuleMenu.DropDownItems.Add(customItem);
+
+            InsertBeforeSeparator(autoRuleMenu);
+        }
+
+        private void EnsureAutoRule()
+        {
+            if (fenceInfo.AutoRule == null)
+                fenceInfo.AutoRule = new AutoRuleInfo();
+        }
+
+        private void UpdateAutoRuleChecks()
+        {
+            string current = fenceInfo.AutoRule != null ? fenceInfo.AutoRule.Pattern.Trim() : "";
+            foreach (var item in autoRulePresetItems)
+                item.Checked = string.Equals((string)item.Tag, current, StringComparison.OrdinalIgnoreCase);
+        }
+
+        #endregion
+
+        #region 桌面分页
+
+        private ToolStripMenuItem pageMenu;
+
+        private void BuildPageMenu()
+        {
+            pageMenu = new ToolStripMenuItem(Resources.PageMenu);
+            pageMenu.DropDownOpening += delegate { RebuildPageMenuItems(); };
+            InsertBeforeSeparator(pageMenu);
+        }
+
+        // 下拉时按当前页列表重建（页可被托盘动态增删）
+        private void RebuildPageMenuItems()
+        {
+            pageMenu.DropDownItems.Clear();
+            var pages = AppSettings.Instance.Pages;
+            for (int i = 0; i < pages.Count; i++)
+            {
+                int index = i;
+                var item = new ToolStripMenuItem(pages[i]) { Checked = fenceInfo.Page == index };
+                item.Click += delegate
+                {
+                    fenceInfo.Page = index;
+                    Save();
+                    Program.ApplyPageVisibility();
+                };
+                pageMenu.DropDownItems.Add(item);
+            }
+        }
+
+        /// <summary>外部（托盘删除页）把围栏移到指定页并落盘。</summary>
+        public void SetPage(int page)
+        {
+            fenceInfo.Page = page;
+            Save();
+        }
+
+        #endregion
+
         #region 标签页
 
         private ToolStripMenuItem tabMenuItem;
@@ -1389,6 +1751,22 @@ namespace NoFences
 
         private void FenceWindow_MouseClick(object sender, MouseEventArgs e)
         {
+            // 左键点击标题栏：搜索图标进入搜索；搜索模式下 × 退出
+            if (e.Button == MouseButtons.Left && e.Y < titleHeight && !lockedToolStripMenuItem.Checked)
+            {
+                UpdateSearchRects();
+                if (!searchMode && searchIconRect.Contains(e.Location))
+                {
+                    EnterSearchMode();
+                    return;
+                }
+                if (searchMode && searchClearRect.Contains(e.Location))
+                {
+                    ExitSearchMode();
+                    return;
+                }
+            }
+
             // 左键点击标签条切换标签页
             if (e.Button == MouseButtons.Left && HasMultipleTabs)
             {

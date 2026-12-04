@@ -649,5 +649,109 @@ namespace NoFences.Properties {
                 return ResourceManager.GetString("QuickMenuCopyPath", resourceCulture);
             }
         }
+        /// <summary>
+        ///   Looks up a localized string similar to No matching items.
+        /// </summary>
+        internal static string SearchNoMatches {
+            get {
+                return ResourceManager.GetString("SearchNoMatches", resourceCulture);
+            }
+        }
+        /// <summary>
+        ///   Looks up a localized string similar to Auto-categorize.
+        /// </summary>
+        internal static string AutoRuleMenu {
+            get {
+                return ResourceManager.GetString("AutoRuleMenu", resourceCulture);
+            }
+        }
+        /// <summary>
+        ///   Looks up a localized string similar to Enable auto-move by extension.
+        /// </summary>
+        internal static string AutoRuleEnable {
+            get {
+                return ResourceManager.GetString("AutoRuleEnable", resourceCulture);
+            }
+        }
+        /// <summary>
+        ///   Looks up a localized string similar to Custom extensions....
+        /// </summary>
+        internal static string AutoRuleCustom {
+            get {
+                return ResourceManager.GetString("AutoRuleCustom", resourceCulture);
+            }
+        }
+        /// <summary>
+        ///   Looks up a localized string similar to Custom extensions.
+        /// </summary>
+        internal static string AutoRuleCustomTitle {
+            get {
+                return ResourceManager.GetString("AutoRuleCustomTitle", resourceCulture);
+            }
+        }
+        /// <summary>
+        ///   Looks up a localized string similar to Pages.
+        /// </summary>
+        internal static string PageMenu {
+            get {
+                return ResourceManager.GetString("PageMenu", resourceCulture);
+            }
+        }
+        /// <summary>
+        ///   Looks up a localized string similar to New page.
+        /// </summary>
+        internal static string PageNew {
+            get {
+                return ResourceManager.GetString("PageNew", resourceCulture);
+            }
+        }
+        /// <summary>
+        ///   Looks up a localized string similar to Rename page.
+        /// </summary>
+        internal static string PageRename {
+            get {
+                return ResourceManager.GetString("PageRename", resourceCulture);
+            }
+        }
+        /// <summary>
+        ///   Looks up a localized string similar to Delete page.
+        /// </summary>
+        internal static string PageDelete {
+            get {
+                return ResourceManager.GetString("PageDelete", resourceCulture);
+            }
+        }
+        /// <summary>
+        ///   Looks up a localized string similar to Next page.
+        /// </summary>
+        internal static string PageNext {
+            get {
+                return ResourceManager.GetString("PageNext", resourceCulture);
+            }
+        }
+        /// <summary>
+        ///   Looks up a localized string similar to Previous page.
+        /// </summary>
+        internal static string PagePrev {
+            get {
+                return ResourceManager.GetString("PagePrev", resourceCulture);
+            }
+        }
+        /// <summary>
+        ///   Looks up a localized string similar to Page.
+        /// </summary>
+        internal static string PageDefaultName {
+            get {
+                return ResourceManager.GetString("PageDefaultName", resourceCulture);
+            }
+        }
+        /// <summary>
+        ///   Looks up a localized string similar to Show fences in taskbar.
+        /// </summary>
+        internal static string TaskbarItem {
+            get {
+                return ResourceManager.GetString("TaskbarItem", resourceCulture);
+            }
+        }
     }
 }

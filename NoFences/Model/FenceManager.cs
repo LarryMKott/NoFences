@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Xml.Serialization;
@@ -12,6 +13,9 @@ namespace NoFences.Model
         public const string MetaFileName = "__fence_metadata.xml";
 
         private readonly string basePath;
+
+        // 已加载围栏的内存列表（自动归位引擎等需要遍历围栏配置的场景使用）
+        private readonly List<FenceInfo> loadedFences = new List<FenceInfo>();
 
         public FenceManager()
         {
@@ -59,6 +63,7 @@ namespace NoFences.Model
 
         public void LoadFences()
         {
+            loadedFences.Clear();
             foreach (var dir in Directory.EnumerateDirectories(basePath))
             {
                 var metaFile = Path.Combine(dir, MetaFileName);
@@ -67,8 +72,15 @@ namespace NoFences.Model
                 var fence = serializer.Deserialize(reader) as FenceInfo;
                 reader.Close();
 
+                loadedFences.Add(fence);
                 new FenceWindow(fence).Show();
             }
+        }
+
+        /// <summary>已加载的全部围栏配置（只读遍历）。</summary>
+        public IEnumerable<FenceInfo> GetFenceInfos()
+        {
+            return loadedFences;
         }
 
         public void CreateFence(string name)
@@ -85,15 +97,18 @@ namespace NoFences.Model
                 PosX = bounds.X,
                 PosY = bounds.Y,
                 Height = bounds.Height,
-                Width = bounds.Width
+                Width = bounds.Width,
+                Page = AppSettings.Instance.ActivePage   // 新围栏归入当前桌面分页
             };
 
+            loadedFences.Add(fenceInfo);
             UpdateFence(fenceInfo);
             new FenceWindow(fenceInfo).Show();
         }
 
         public void RemoveFence(FenceInfo info)
         {
+            loadedFences.RemoveAll(f => f.Id == info.Id);
             Directory.Delete(GetFolderPath(info), true);
         }
 
