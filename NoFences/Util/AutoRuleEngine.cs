@@ -19,6 +19,10 @@ namespace NoFences.Util
         private static readonly object gate = new object();
         private static readonly Queue<string> pendingPaths = new Queue<string>();
 
+        // 隐藏控件作为同步对象：FileSystemWatcher 事件回调改投到 UI 线程，
+        // 避免线程池线程直接操作 WinForms Timer
+        private static Control uiDispatcher;
+
         public static void Start()
         {
             string desktop;
@@ -33,6 +37,9 @@ namespace NoFences.Util
             if (string.IsNullOrEmpty(desktop) || !Directory.Exists(desktop))
                 return;
 
+            uiDispatcher = new Control();
+            _ = uiDispatcher.Handle;   // 强制创建句柄（SynchronizingObject 前置要求）
+
             debounceTimer = new Timer { Interval = 500 };
             debounceTimer.Tick += delegate
             {
@@ -42,11 +49,12 @@ namespace NoFences.Util
 
             watcher = new FileSystemWatcher(desktop)
             {
-                NotifyFilter = NotifyFilters.FileName | NotifyFilters.CreationTime
+                NotifyFilter = NotifyFilters.FileName | NotifyFilters.CreationTime,
+                SynchronizingObject = uiDispatcher
             };
             watcher.Created += delegate(object sender, FileSystemEventArgs e)
             {
-                // 批量新建时防抖合并处理
+                // 批量新建时防抖合并处理（SynchronizingObject 保证此处已在 UI 线程）
                 lock (gate)
                     pendingPaths.Enqueue(e.FullPath);
                 if (debounceTimer != null)
@@ -68,6 +76,11 @@ namespace NoFences.Util
                 debounceTimer.Stop();
                 debounceTimer.Dispose();
                 debounceTimer = null;
+            }
+            if (uiDispatcher != null)
+            {
+                uiDispatcher.Dispose();
+                uiDispatcher = null;
             }
         }
 
@@ -107,6 +120,7 @@ namespace NoFences.Util
         }
 
         // 让持有该围栏的窗口立即重绘（条目列表在 Paint 时按需加载）
+        // ProcessPending 已由 SynchronizingObject 保证在 UI 线程执行
         private static void RefreshFence(Guid fenceId)
         {
             foreach (Form form in Application.OpenForms)
@@ -114,7 +128,7 @@ namespace NoFences.Util
                 var fenceWindow = form as FenceWindow;
                 if (fenceWindow != null && fenceWindow.FenceId == fenceId)
                 {
-                    fenceWindow.BeginInvoke((MethodInvoker)delegate { fenceWindow.Refresh(); });
+                    fenceWindow.Refresh();
                     return;
                 }
             }
