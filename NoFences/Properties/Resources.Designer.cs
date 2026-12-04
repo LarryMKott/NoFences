@@ -625,5 +625,29 @@ namespace NoFences.Properties {
                 return ResourceManager.GetString("SpacingLoose", resourceCulture);
             }
         }
+        /// <summary>
+        ///   Looks up a localized string similar to Open.
+        /// </summary>
+        internal static string QuickMenuOpen {
+            get {
+                return ResourceManager.GetString("QuickMenuOpen", resourceCulture);
+            }
+        }
+        /// <summary>
+        ///   Looks up a localized string similar to Show in folder.
+        /// </summary>
+        internal static string QuickMenuOpenFolder {
+            get {
+                return ResourceManager.GetString("QuickMenuOpenFolder", resourceCulture);
+            }
+        }
+        /// <summary>
+        ///   Looks up a localized string similar to Copy path.
+        /// </summary>
+        internal static string QuickMenuCopyPath {
+            get {
+                return ResourceManager.GetString("QuickMenuCopyPath", resourceCulture);
+            }
+        }
     }
 }

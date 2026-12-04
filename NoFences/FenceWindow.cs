@@ -1317,6 +1317,12 @@ namespace NoFences
                 entryValidityTimer = null;
             }
 
+            foreach (var qm in quickMenus)
+            {
+                try { qm.Dispose(); } catch { }
+            }
+            quickMenus.Clear();
+
             // 退出前冲刷节流中的位置/尺寸保存
             throttledMove.Flush();
             throttledResize.Flush();
@@ -1402,17 +1408,96 @@ namespace NoFences
 
             if (hoveringItem != null && !ModifierKeys.HasFlag(Keys.Shift))
             {
-                // 非前台窗口上的 TrackPopupMenu 会被系统立即关闭，先抢前台
+                // 非前台窗口上的菜单会被系统立即关闭，先抢前台
                 SetForegroundWindow(Handle);
-                bool modernShown = ModernContextMenu.TryShow(this, new[] { hoveringItem }, MousePosition, false);
-                if (!modernShown)
-                    shellContextMenu.ShowContextMenu(new[] { new FileInfo(hoveringItem) }, MousePosition);
+
+                // 外壳菜单枚举需 1~2 秒（加载全部第三方扩展），同步等待右键会明显卡顿。
+                // 立即弹出轻量常用菜单，同时后台枚举完整外壳菜单，就绪后替换显示。
+                string item = hoveringItem;
+                Point at = MousePosition;
+                // 释放上一次的占位菜单（Show 异步存活的特性使然，只能延迟清理）
+            foreach (var old in quickMenus)
+            {
+                try { old.Dispose(); } catch { }
+            }
+            quickMenus.Clear();
+            var quick = BuildQuickMenu(item, at);
+                pendingShellMenuPaths = new[] { item };
+                pendingShellMenuPoint = at;
+                pendingShellMenuGeneration++;
+                int generation = pendingShellMenuGeneration;
+                quick.Closed += delegate
+                {
+                    // 占位菜单被关闭（点了命令/按了 Esc/点了别处）后丢弃后台结果，
+                    // 避免几秒后突然弹出一份过时菜单
+                    if (pendingShellMenuGeneration == generation)
+                        pendingShellMenuPaths = null;
+                };
+                quick.Show(this, PointToClient(at));
+
+                System.Threading.ThreadPool.QueueUserWorkItem(delegate
+                {
+                    ShellMenuInterop.IContextMenu contextMenu = ModernContextMenu.BeginBuild(
+                        new[] { item }, false, out var shellItems, out string workingDir);
+                    try
+                    {
+                        // 是否替换只在 UI 线程判定（后台线程的检查存在竞态窗口）：
+                        // 占位菜单已关闭（generation 不匹配）时在这里释放 COM 对象
+                        BeginInvoke((MethodInvoker)delegate
+                        {
+                            if (pendingShellMenuGeneration != generation || !IsHandleCreated || IsDisposed)
+                            {
+                                ModernContextMenu.CancelBuild(contextMenu);
+                                return;
+                            }
+                            pendingShellMenuPaths = null;
+                            ModernContextMenu.ShowBuilt(this, contextMenu, shellItems, workingDir, at);
+                        });
+                    }
+                    catch (ObjectDisposedException)
+                    {
+                        ModernContextMenu.CancelBuild(contextMenu);
+                    }
+                    catch (InvalidOperationException)
+                    {
+                        ModernContextMenu.CancelBuild(contextMenu);
+                    }
+                });
             }
             else
             {
                 appContextMenu.Show(this, e.Location);
             }
         }
+
+        // 占位菜单期间的右键请求：非 null 表示后台枚举结果仍待显示
+        private string[] pendingShellMenuPaths;
+        private Point pendingShellMenuPoint;
+        private int pendingShellMenuGeneration;
+
+        // 轻量常用菜单：零外壳扩展加载，几十毫秒内弹出
+        private ContextMenuStrip BuildQuickMenu(string path, Point at)
+        {
+            var menu = new ContextMenuStrip();
+            var openItem = new ToolStripMenuItem(Resources.QuickMenuOpen);
+            openItem.Click += delegate { try { Process.Start(path); } catch { } };
+            var exploreItem = new ToolStripMenuItem(Resources.QuickMenuOpenFolder);
+            exploreItem.Click += delegate
+            {
+                try { Process.Start("explorer.exe", "/select,\"" + path + "\""); } catch { }
+            };
+            var copyPathItem = new ToolStripMenuItem(Resources.QuickMenuCopyPath);
+            copyPathItem.Click += delegate
+            {
+                try { Clipboard.SetText(path); } catch { }
+            };
+            menu.Items.AddRange(new ToolStripItem[] { openItem, exploreItem, copyPathItem });
+            ModernMenuTheme.Apply(menu);
+            quickMenus.Add(menu);
+            return menu;
+        }
+
+        private readonly List<ContextMenuStrip> quickMenus = new List<ContextMenuStrip>();
 
         private void FenceWindow_MouseWheel(object sender, MouseEventArgs e)
         {

@@ -306,4 +306,13 @@
   <data name="SpacingLoose" xml:space="preserve">
     <value>Loose</value>
   </data>
+  <data name="QuickMenuOpen" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="QuickMenuOpenFolder" xml:space="preserve">
+    <value>Show in folder</value>
+  </data>
+  <data name="QuickMenuCopyPath" xml:space="preserve">
+    <value>Copy path</value>
+  </data>
 </root>

@@ -204,4 +204,13 @@
   <data name="SpacingLoose" xml:space="preserve">
     <value>宽松</value>
   </data>
+  <data name="QuickMenuOpen" xml:space="preserve">
+    <value>打开</value>
+  </data>
+  <data name="QuickMenuOpenFolder" xml:space="preserve">
+    <value>打开所在位置</value>
+  </data>
+  <data name="QuickMenuCopyPath" xml:space="preserve">
+    <value>复制文件地址</value>
+  </data>
 </root>
