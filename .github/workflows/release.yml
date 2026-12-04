@@ -1,0 +1,132 @@
+name: 发布 Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 配置 MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: 编译解决方案
+        run: msbuild NoFences.sln /m /nologo /v:m /p:Configuration=Release "/p:Platform=Any CPU"
+
+      - name: 冒烟检查产物
+        shell: pwsh
+        run: |
+          $exe = "out/Release/NoFences.exe"
+          if (-not (Test-Path $exe)) { throw "未找到 $exe" }
+          $info = (Get-Item $exe).VersionInfo
+          Write-Output "构建完成：$exe ($($info.FileVersion))"
+          # 语言资源必须存在，否则界面回退英文
+          if (-not (Test-Path "out/Release/zh-CN/NoFences.resources.dll")) { throw "缺失中文资源 zh-CN/NoFences.resources.dll" }
+
+      - name: 提取版本号
+        id: version
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF -like "refs/tags/v*") {
+            $version = $env:GITHUB_REF -replace 'refs/tags/v', ''
+          } else {
+            $version = "dev-" + (Get-Date -Format "yyyyMMdd-HHmmss")
+          }
+          Write-Output "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: 打包便携版（中文包 / 英文包）
+        shell: pwsh
+        run: |
+          # 便携版出两个语言包：中文包内含 zh-CN 资源并预置默认语言 zh-CN，
+          # 英文包仅主程序（内嵌英文）并预置 en。预置通过 exe 旁
+          # NoFences.default-language 文件实现，仅在用户数据无设置时生效。
+          function New-PortableZip([string]$Lang) {
+            $staging = "staging/NoFences-$Lang"
+            New-Item -ItemType Directory -Force -Path $staging | Out-Null
+            Copy-Item "out/Release/NoFences.exe" $staging
+            Copy-Item "out/Release/NoFences.exe.config" $staging -ErrorAction SilentlyContinue
+            if ($Lang -eq "zh-CN") {
+              New-Item -ItemType Directory -Force -Path "$staging/zh-CN" | Out-Null
+              Copy-Item "out/Release/zh-CN/NoFences.resources.dll" "$staging/zh-CN/"
+            }
+            Set-Content -Path "$staging/NoFences.default-language" -Value $Lang -NoNewline -Encoding ascii
+            $zipName = "NoFences-$env:RELEASE_VERSION-portable-$Lang.zip"
+            Compress-Archive -Path "$staging/*" -DestinationPath $zipName
+            Write-Output "zipName_$($Lang -replace '-','_')=$zipName" >> $env:GITHUB_ENV
+          }
+          New-PortableZip "zh-CN"
+          New-PortableZip "en"
+        env:
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+
+      - name: 安装 Inno Setup
+        run: choco install innosetup -y --no-progress
+
+      - name: 下载中文向导语言文件
+        shell: pwsh
+        run: |
+          # Inno Setup 官方不带中文翻译（Unofficial translations），从官方仓库下载
+          $langDir = "${env:ProgramFiles(x86)}\Inno Setup 6\Languages"
+          New-Item -ItemType Directory -Force -Path $langDir | Out-Null
+          $urls = @(
+            "https://raw.githubusercontent.com/jrsoftware/issrc/main/Files/Languages/ChineseSimplified.isl",
+            "https://cdn.jsdelivr.net/gh/jrsoftware/issrc@main/Files/Languages/ChineseSimplified.isl"
+          )
+          $dest = "$langDir\ChineseSimplified.isl"
+          $ok = $false
+          foreach ($url in $urls) {
+            try {
+              Invoke-WebRequest -Uri $url -OutFile $dest -UseBasicParsing
+              if ((Get-Item $dest).Length -gt 10KB) { $ok = $true; Write-Output "已下载 ChineseSimplified.isl"; break }
+            } catch { Write-Output "下载失败: $url" }
+          }
+          if (-not $ok) { Write-Output "警告：中文语言文件下载失败，安装向导将仅提供英文（应用内中文界面不受影响）" }
+
+      - name: 编译安装包
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { $iscc = "${env:ProgramFiles}\Inno Setup 6\ISCC.exe" }
+          if (-not (Test-Path $iscc)) { throw "未找到 ISCC.exe" }
+          $env:RELEASE_VERSION = "${{ steps.version.outputs.version }}"
+          & $iscc installer.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup 编译失败" }
+          $setup = "installer/NoFences-$($env:RELEASE_VERSION)-setup.exe"
+          if (-not (Test-Path $setup)) { throw "未找到安装包 $setup" }
+          Write-Output "setup=$setup" >> $env:GITHUB_ENV
+
+      - name: 发布 Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: NoFences ${{ steps.version.outputs.version }}
+          body: |
+            ## NoFences ${{ steps.version.outputs.version }}
+
+            Windows 11 桌面文件分区整理工具。
+
+            ### 下载
+            - **`NoFences-${{ steps.version.outputs.version }}-setup.exe`** — 安装版：安装向导（界面自动跟随系统语言）+ 可选开机自启动 + 卸载器
+            - **`NoFences-${{ steps.version.outputs.version }}-portable-zh-CN.zip`** — 便携版（中文默认）
+            - **`NoFences-${{ steps.version.outputs.version }}-portable-en.zip`** — 便携版（英文默认）
+            - 两种便携版均解压即用、不写注册表；首次运行可再在应用内切换语言
+
+            ### 安装
+            需要 .NET Framework 4.8（Windows 10/11 自带）。
+            首次启动会在桌面创建默认围栏，托盘图标提供全部设置入口。
+          draft: false
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          files: |
+            ${{ env.zipName_zh_CN }}
+            ${{ env.zipName_en }}
+            ${{ env.setup }}
+          fail_on_unmatched_files: true

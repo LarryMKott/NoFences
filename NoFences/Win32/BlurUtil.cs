@@ -43,8 +43,17 @@ namespace NoFences.Win32
 
         public static void EnableBlur(IntPtr hwnd)
         {
-            var accent = new AccentPolicy();
-            accent.AccentState = AccentState.ACCENT_ENABLE_BLURBEHIND;
+            ApplyAccent(hwnd, AccentState.ACCENT_ENABLE_BLURBEHIND);
+        }
+
+        public static void Disable(IntPtr hwnd)
+        {
+            ApplyAccent(hwnd, AccentState.ACCENT_DISABLED);
+        }
+
+        private static void ApplyAccent(IntPtr hwnd, AccentState state)
+        {
+            var accent = new AccentPolicy { AccentState = state };
 
             var accentStructSize = Marshal.SizeOf(accent);
 

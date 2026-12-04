@@ -1,0 +1,270 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="FirstFenceName" xml:space="preserve">
+    <value>第一个围栏</value>
+  </data>
+  <data name="NewFenceName" xml:space="preserve">
+    <value>新建桌面分区</value>
+  </data>
+  <data name="RemoveTitle" xml:space="preserve">
+    <value>移除</value>
+  </data>
+  <data name="RemoveConfirm" xml:space="preserve">
+    <value>确定要移除这个围栏吗？</value>
+  </data>
+  <data name="LanguageMenu" xml:space="preserve">
+    <value>语言</value>
+  </data>
+  <data name="LanguageSystem" xml:space="preserve">
+    <value>跟随系统</value>
+  </data>
+  <data name="LanguageRestartTitle" xml:space="preserve">
+    <value>语言</value>
+  </data>
+  <data name="LanguageRestartPrompt" xml:space="preserve">
+    <value>语言更改将在重启后生效，是否立即重启？</value>
+  </data>
+  <data name="TrayShowAll" xml:space="preserve">
+    <value>显示全部围栏</value>
+  </data>
+  <data name="TrayHideAll" xml:space="preserve">
+    <value>隐藏全部围栏</value>
+  </data>
+  <data name="TrayAutoStart" xml:space="preserve">
+    <value>开机自启动</value>
+  </data>
+  <data name="TrayExit" xml:space="preserve">
+    <value>退出</value>
+  </data>
+  <data name="SortMenu" xml:space="preserve">
+    <value>排序方式</value>
+  </data>
+  <data name="SortCustom" xml:space="preserve">
+    <value>自定义顺序</value>
+  </data>
+  <data name="SortByName" xml:space="preserve">
+    <value>名称</value>
+  </data>
+  <data name="SortByType" xml:space="preserve">
+    <value>类型</value>
+  </data>
+  <data name="SortByDate" xml:space="preserve">
+    <value>修改日期</value>
+  </data>
+  <data name="SortAscending" xml:space="preserve">
+    <value>升序排列</value>
+  </data>
+  <data name="AppearanceMenu" xml:space="preserve">
+    <value>外观</value>
+  </data>
+  <data name="TitleColor" xml:space="preserve">
+    <value>标题颜色…</value>
+  </data>
+  <data name="BackgroundOpacity" xml:space="preserve">
+    <value>背景不透明度</value>
+  </data>
+  <data name="OpacityLow" xml:space="preserve">
+    <value>低</value>
+  </data>
+  <data name="OpacityMedium" xml:space="preserve">
+    <value>中</value>
+  </data>
+  <data name="OpacityHigh" xml:space="preserve">
+    <value>高</value>
+  </data>
+  <data name="OpacityFull" xml:space="preserve">
+    <value>不透明</value>
+  </data>
+  <data name="ResetAppearance" xml:space="preserve">
+    <value>恢复默认外观</value>
+  </data>
+  <data name="PortalMenu" xml:space="preserve">
+    <value>文件夹门户</value>
+  </data>
+  <data name="PortalConvert" xml:space="preserve">
+    <value>转换为文件夹门户…</value>
+  </data>
+  <data name="PortalChange" xml:space="preserve">
+    <value>更换文件夹…</value>
+  </data>
+  <data name="PortalRemove" xml:space="preserve">
+    <value>取消门户</value>
+  </data>
+  <data name="PortalUp" xml:space="preserve">
+    <value>上级文件夹</value>
+  </data>
+  <data name="PortalUnavailable" xml:space="preserve">
+    <value>文件夹不可用</value>
+  </data>
+  <data name="IconSizeMenu" xml:space="preserve">
+    <value>图标大小</value>
+  </data>
+  <data name="IconSizeSmall" xml:space="preserve">
+    <value>小</value>
+  </data>
+  <data name="IconSizeMedium" xml:space="preserve">
+    <value>中</value>
+  </data>
+  <data name="IconSizeLarge" xml:space="preserve">
+    <value>大</value>
+  </data>
+  <data name="IconSizeXL" xml:space="preserve">
+    <value>特大</value>
+  </data>
+  <data name="QuickHideToggle" xml:space="preserve">
+    <value>双击桌面切换围栏</value>
+  </data>
+  <data name="DragCreateFence" xml:space="preserve">
+    <value>桌面拖拽创建围栏</value>
+  </data>
+  <data name="PrivacyModeItem" xml:space="preserve">
+    <value>隐私模式</value>
+  </data>
+  <data name="BackdropMenu" xml:space="preserve">
+    <value>背景材质</value>
+  </data>
+  <data name="BackdropBlur" xml:space="preserve">
+    <value>模糊</value>
+  </data>
+  <data name="BackdropMica" xml:space="preserve">
+    <value>Mica</value>
+  </data>
+  <data name="BackupLayout" xml:space="preserve">
+    <value>备份布局…</value>
+  </data>
+  <data name="RestoreLayout" xml:space="preserve">
+    <value>恢复布局…</value>
+  </data>
+  <data name="RestoreRestart" xml:space="preserve">
+    <value>布局已恢复，需要重启 NoFences 应用，是否立即重启？</value>
+  </data>
+  <data name="RestoreFailed" xml:space="preserve">
+    <value>恢复失败：备份文件无效</value>
+  </data>
+  <data name="TabMenu" xml:space="preserve">
+    <value>标签页</value>
+  </data>
+  <data name="TabNew" xml:space="preserve">
+    <value>新建标签页</value>
+  </data>
+  <data name="TabRename" xml:space="preserve">
+    <value>重命名标签页</value>
+  </data>
+  <data name="TabDelete" xml:space="preserve">
+    <value>删除标签页</value>
+  </data>
+  <data name="TabDeleteConfirm" xml:space="preserve">
+    <value>确定删除该标签页吗？</value>
+  </data>
+  <data name="TabDefaultName" xml:space="preserve">
+    <value>标签页</value>
+  </data>
+  <data name="PeekItem" xml:space="preserve">
+    <value>Peek 预览围栏</value>
+  </data>
+  <data name="HotkeyRegisterFailed" xml:space="preserve">
+    <value>热键 {0} 注册失败，可能已被其他程序占用</value>
+  </data>
+  <data name="DoubleClickIntervalMenu" xml:space="preserve">
+    <value>双击间隔</value>
+  </data>
+  <data name="DoubleClickIntervalFast" xml:space="preserve">
+    <value>快（200 毫秒）</value>
+  </data>
+  <data name="DoubleClickIntervalStandard" xml:space="preserve">
+    <value>标准（300 毫秒）</value>
+  </data>
+  <data name="DoubleClickIntervalSystem" xml:space="preserve">
+    <value>跟随系统</value>
+  </data>
+  <data name="AppearanceSpacingH" xml:space="preserve">
+    <value>水平间距</value>
+  </data>
+  <data name="AppearanceSpacingV" xml:space="preserve">
+    <value>垂直间距</value>
+  </data>
+  <data name="SpacingCompact" xml:space="preserve">
+    <value>紧凑</value>
+  </data>
+  <data name="SpacingStandard" xml:space="preserve">
+    <value>标准</value>
+  </data>
+  <data name="SpacingLoose" xml:space="preserve">
+    <value>宽松</value>
+  </data>
+  <data name="QuickMenuOpen" xml:space="preserve">
+    <value>打开</value>
+  </data>
+  <data name="QuickMenuOpenFolder" xml:space="preserve">
+    <value>打开所在位置</value>
+  </data>
+  <data name="QuickMenuCopyPath" xml:space="preserve">
+    <value>复制文件地址</value>
+  </data>
+  <data name="SearchNoMatches" xml:space="preserve">
+    <value>没有匹配的条目</value>
+  </data>
+  <data name="AutoRuleMenu" xml:space="preserve">
+    <value>自动归类</value>
+  </data>
+  <data name="AutoRuleEnable" xml:space="preserve">
+    <value>按扩展名自动收纳</value>
+  </data>
+  <data name="AutoRuleCustom" xml:space="preserve">
+    <value>自定义扩展名...</value>
+  </data>
+  <data name="AutoRuleCustomTitle" xml:space="preserve">
+    <value>自定义扩展名</value>
+  </data>
+  <data name="PageMenu" xml:space="preserve">
+    <value>分页</value>
+  </data>
+  <data name="PageNew" xml:space="preserve">
+    <value>新建分页</value>
+  </data>
+  <data name="PageRename" xml:space="preserve">
+    <value>重命名分页</value>
+  </data>
+  <data name="PageDelete" xml:space="preserve">
+    <value>删除分页</value>
+  </data>
+  <data name="PageNext" xml:space="preserve">
+    <value>下一分页</value>
+  </data>
+  <data name="PagePrev" xml:space="preserve">
+    <value>上一分页</value>
+  </data>
+  <data name="PageDefaultName" xml:space="preserve">
+    <value>分页</value>
+  </data>
+  <data name="TaskbarItem" xml:space="preserve">
+    <value>在任务栏显示围栏</value>
+  </data>
+  <data name="AutoRuleDocuments" xml:space="preserve">
+    <value>文档</value>
+  </data>
+  <data name="AutoRuleImages" xml:space="preserve">
+    <value>图片</value>
+  </data>
+  <data name="AutoRuleMusic" xml:space="preserve">
+    <value>音乐</value>
+  </data>
+  <data name="AutoRuleVideos" xml:space="preserve">
+    <value>视频</value>
+  </data>
+  <data name="AutoRuleArchives" xml:space="preserve">
+    <value>压缩包</value>
+  </data>
+</root>

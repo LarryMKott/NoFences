@@ -1,0 +1,29 @@
+name: 构建
+
+on:
+  pull_request:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 配置 MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: 编译解决方案
+        run: msbuild NoFences.sln /m /nologo /v:m /p:Configuration=Release "/p:Platform=Any CPU"
+
+      - name: 上传产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: NoFences
+          path: |
+            out/Release/NoFences.exe
+            out/Release/NoFences.exe.config
+          if-no-files-found: error
