@@ -281,8 +281,10 @@ namespace NoFences.Win32
             {
                 case WM_LBUTTONDOWN:
                     {
-                        bool blank = true;   // 临时：短路诊断
-                        // bool blank = IsBlankDesktopPoint(pt);
+                        // 图标缓存持续失败时禁用桌面左键抢占（保护用户左键）
+                        if (desktopGrabDisabled)
+                            return false;
+                        bool blank = IsBlankDesktopPoint(pt);
                         // 双击间隔可由设置调整（毫秒），0 表示跟随系统双击时间
                         int intervalMs = AppSettings.Instance.QuickHideDoubleClickIntervalMs;
                         if (intervalMs <= 0)
@@ -367,8 +369,11 @@ namespace NoFences.Win32
                 return false;
 
             var snap = cacheSnapshot;
+            // 缓存不可用（未就绪/刷新失败）时必须放行：此时无法区分图标与空白，
+            // 若按空白处理会把桌面上全部左键吞掉，用户鼠标左键等于报废。
+            // 宁可暂时放弃框选建栏与双击切换，也不能影响正常左键操作。
             if (!snap.Valid)
-                return true;   // 缓存尚未就绪（启动头两秒）：按空白处理
+                return false;
 
             // 物理坐标 → 列表自身坐标空间（DPI 虚拟化时按比例缩小）
             int clientX = (int)Math.Round((pt.X - snap.ListViewLeft) / snap.ScaleX);
@@ -437,12 +442,19 @@ namespace NoFences.Win32
         private static System.Threading.Timer cacheTimer;
         private static int refreshing;
 
+        // 连续刷新失败计数：达到阈值后本会话内禁用桌面左键抢占（框选建栏与
+        // 双击切换的空白判定），防止误判吞掉用户的全部左键操作
+        private const int IconCacheMaxFailures = 3;
+        private static int iconCacheConsecutiveFailures;
+        private static bool desktopGrabDisabled;
+
         private static void RefreshIconCache()
         {
             var snapshot = new IconCacheSnapshot();
             IntPtr listView = FindDesktopListView();
             if (listView == IntPtr.Zero)
             {
+                NoteIconCacheFailure();
                 cacheSnapshot = snapshot;
                 return;
             }
@@ -450,6 +462,7 @@ namespace NoFences.Win32
             RECT lvRect;
             if (!GetWindowRect(listView, out lvRect))
             {
+                NoteIconCacheFailure();
                 cacheSnapshot = snapshot;
                 return;
             }
@@ -474,6 +487,7 @@ namespace NoFences.Win32
             IntPtr process = OpenProcess(PROCESS_VM_OPERATION | PROCESS_VM_READ | PROCESS_VM_WRITE, false, processId);
             if (process == IntPtr.Zero)
             {
+                NoteIconCacheFailure();
                 cacheSnapshot = snapshot;
                 return;
             }
@@ -505,6 +519,13 @@ namespace NoFences.Win32
             snapshot.Rects = rects;
             snapshot.Valid = true;
             cacheSnapshot = snapshot;   // 原子替换，钩子线程下次读取即见新缓存
+        }
+
+        private static void NoteIconCacheFailure()
+        {
+            iconCacheConsecutiveFailures++;
+            if (iconCacheConsecutiveFailures >= IconCacheMaxFailures)
+                desktopGrabDisabled = true;
         }
 
         private static Point ScreenToClientLocal(IntPtr hWnd, Point pt)
