@@ -255,6 +255,11 @@ namespace NoFences.Win32
                     if (dragSelecting)
                     {
                         EraseRubberBand();
+                        if (rubberBandWindow != IntPtr.Zero)
+                        {
+                            DestroyWindow(rubberBandWindow);
+                            rubberBandWindow = IntPtr.Zero;
+                        }
                         dragSelecting = false;
                         Rectangle rect = Normalize(dragOrigin, dragCurrent);
                         if (rect.Width >= 80 && rect.Height >= 80)
@@ -454,46 +459,161 @@ namespace NoFences.Win32
             return new Rectangle(Math.Min(a.X, b.X), Math.Min(a.Y, b.Y), Math.Abs(a.X - b.X), Math.Abs(a.Y - b.Y));
         }
 
-        private static void DrawRubberBand()
+        // ---------- 橡皮筋：分层窗口方案 ----------
+        // 原方案用 PatBlt DSTINVERT 在屏幕 DC 上擦旧+画新，两次绘制与 DWM
+        // 合成不原子——拖动越快残影越多（视觉卡顿），且每帧 8 次 GDI P/Invoke
+        // 开销大。改为独立分层窗口：每帧一次 UpdateLayeredWindow，无残影。
+        private static IntPtr rubberBandWindow;
+        private static bool rubberBandWindowShown;
+
+        private static readonly IntPtr HWND_TOPMOST_RUBBER = new IntPtr(-1);
+        private const int GWL_EXSTYLE_RUBBER = -20;
+        private const int WS_EX_LAYERED_RUBBER = 0x80000;
+        private const int WS_EX_TRANSPARENT_RUBBER = 0x20;
+        private const int WS_EX_TOOLWINDOW_RUBBER = 0x80;
+        private const int WS_EX_TOPMOST_RUBBER = 0x8;
+        private const int WS_EX_NOACTIVATE_RUBBER = 0x8000000;
+        private const uint ULW_ALPHA_RUBBER = 0x2;
+        private const int WS_POPUP_RUBBER = unchecked((int)0x80000000);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr CreateWindowEx(int exStyle, string className, string windowName, int style,
+            int x, int y, int width, int height, IntPtr parent, IntPtr menu, IntPtr instance, IntPtr extra);
+        [DllImport("user32.dll")]
+        private static extern bool DestroyWindow(IntPtr hWnd);
+        [DllImport("user32.dll")]
+        private static extern bool UpdateLayeredWindow(IntPtr hWnd, IntPtr dstDc, ref POINT dstPos, ref SIZE size, IntPtr srcDc, ref POINT srcPos, uint key, ref BLENDFUNCTION blend, uint flags);
+        [DllImport("gdi32.dll")]
+        private static extern IntPtr CreateCompatibleDC(IntPtr dc);
+        [DllImport("gdi32.dll")]
+        private static extern bool DeleteDC(IntPtr dc);
+        [DllImport("gdi32.dll")]
+        private static extern IntPtr CreateDIBSection(IntPtr dc, ref BITMAPINFO bmi, uint usage, out IntPtr bits, IntPtr section, uint offset);
+        [DllImport("gdi32.dll")]
+        private static extern bool DeleteObject(IntPtr obj);
+        [DllImport("gdi32.dll")]
+        private static extern IntPtr SelectObject(IntPtr dc, IntPtr obj);
+        [DllImport("user32.dll")]
+        private static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct SIZE { public int cx, cy; }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct BLENDFUNCTION { public byte BlendOp, BlendFlags, SourceConstantAlpha, AlphaFormat; }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct BITMAPINFOHEADER
         {
-            Rectangle rect = Normalize(dragOrigin, dragCurrent);
-            IntPtr dc = GetDC(IntPtr.Zero);
+            public int biSize, biWidth, biHeight;
+            public short biPlanes, biBitCount;
+            public int biCompression, biSizeImage, biXPelsPerMeter, biYPelsPerMeter, biClrUsed, biClrImportant;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct BITMAPINFO { public BITMAPINFOHEADER bmiHeader; public uint bmiColors; }
+
+        private static void EnsureRubberBandWindow()
+        {
+            if (rubberBandWindow != IntPtr.Zero)
+                return;
+            rubberBandWindow = CreateWindowEx(
+                WS_EX_LAYERED_RUBBER | WS_EX_TRANSPARENT_RUBBER | WS_EX_TOOLWINDOW_RUBBER |
+                WS_EX_TOPMOST_RUBBER | WS_EX_NOACTIVATE_RUBBER,
+                "Static", null, WS_POPUP_RUBBER, 0, 0, 1, 1,
+                IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+        }
+
+        // 每帧一次调用：把边框位图整块提交给 DWM（无 XOR 残影）
+        private static void DrawRubberBandFrame(Rectangle rect)
+        {
+            EnsureRubberBandWindow();
+            if (rubberBandWindow == IntPtr.Zero)
+                return;
+
+            const int thickness = 2;
+            int w = Math.Max(thickness * 2, rect.Width);
+            int h = Math.Max(thickness * 2, rect.Height);
+
+            var bmi = new BITMAPINFO();
+            bmi.bmiHeader.biSize = Marshal.SizeOf(typeof(BITMAPINFOHEADER));
+            bmi.bmiHeader.biWidth = w;
+            bmi.bmiHeader.biHeight = -h;   // top-down
+            bmi.bmiHeader.biPlanes = 1;
+            bmi.bmiHeader.biBitCount = 32;
+            bmi.bmiHeader.biCompression = 0;   // BI_RGB
+
+            IntPtr screenDc = GetDC(IntPtr.Zero);
+            IntPtr memDc = CreateCompatibleDC(screenDc);
+            IntPtr bitsPtr;
+            IntPtr bmp = CreateDIBSection(screenDc, ref bmi, 0, out bitsPtr, IntPtr.Zero, 0);
+            IntPtr oldBmp = SelectObject(memDc, bmp);
             try
             {
-                DrawInvertedBorder(dc, rect);
+                // 填充半透明青色边框（预乘 alpha）
+                unsafe
+                {
+                    byte* px = (byte*)bitsPtr;
+                    for (int y = 0; y < h; y++)
+                    {
+                        bool onBorder = y < thickness || y >= h - thickness;
+                        byte* row = px + y * w * 4;
+                        for (int x = 0; x < w; x++)
+                        {
+                            bool border = onBorder || x < thickness || x >= w - thickness;
+                            if (border)
+                            {
+                                row[x * 4] = 0xFF;      // B
+                                row[x * 4 + 1] = 0xD8;  // G
+                                row[x * 4 + 2] = 0x50;  // R
+                                row[x * 4 + 3] = 0xC0;  // A
+                            }
+                        }
+                    }
+                }
+
+                var dstPos = new POINT { x = rect.Left, y = rect.Top };
+                var size = new SIZE { cx = w, cy = h };
+                var srcPos = new POINT { x = 0, y = 0 };
+                var blend = new BLENDFUNCTION { BlendOp = 0, SourceConstantAlpha = 255, AlphaFormat = 1 };
+                UpdateLayeredWindow(rubberBandWindow, screenDc, ref dstPos, ref size, memDc, ref srcPos, 0, ref blend, ULW_ALPHA_RUBBER);
+                if (!rubberBandWindowShown)
+                {
+                    SetWindowPos(rubberBandWindow, HWND_TOPMOST_RUBBER, 0, 0, 0, 0,
+                        0x1 | 0x2 | 0x40 | 0x10);   // NOSIZE|NOMOVE|SHOWWINDOW|NOACTIVATE
+                    rubberBandWindowShown = true;
+                }
             }
             finally
             {
-                ReleaseDC(IntPtr.Zero, dc);
+                SelectObject(memDc, oldBmp);
+                DeleteObject(bmp);
+                DeleteDC(memDc);
+                ReleaseDC(IntPtr.Zero, screenDc);
             }
-            rubberBand = rect;
         }
 
-        // 用 PatBlt 反色绘制 2px 边框；再次绘制同一边框即擦除
-        private static void DrawInvertedBorder(IntPtr dc, Rectangle rect)
+        private static void HideRubberBandWindow()
         {
-            const uint DSTINVERT = 0x005A09A9;
-            const int thickness = 2;
-            PatBlt(dc, rect.Left, rect.Top, rect.Width, thickness, DSTINVERT);
-            PatBlt(dc, rect.Left, rect.Bottom - thickness, rect.Width, thickness, DSTINVERT);
-            PatBlt(dc, rect.Left, rect.Top + thickness, thickness, rect.Height - thickness * 2, DSTINVERT);
-            PatBlt(dc, rect.Right - thickness, rect.Top + thickness, thickness, rect.Height - thickness * 2, DSTINVERT);
+            if (rubberBandWindow != IntPtr.Zero)
+            {
+                SetWindowPos(rubberBandWindow, IntPtr.Zero, 0, 0, 0, 0, 0x80);   // SWP_HIDEWINDOW
+                rubberBandWindowShown = false;
+            }
+        }
+
+        private static void DrawRubberBand()
+        {
+            Rectangle rect = Normalize(dragOrigin, dragCurrent);
+            DrawRubberBandFrame(rect);
+            rubberBand = rect;
         }
 
         private static void EraseRubberBand()
         {
             if (rubberBand.HasValue)
             {
-                Rectangle rect = rubberBand.Value;
-                IntPtr dc = GetDC(IntPtr.Zero);
-                try
-                {
-                    DrawInvertedBorder(dc, rect);   // 反色绘制第二次即擦除
-                }
-                finally
-                {
-                    ReleaseDC(IntPtr.Zero, dc);
-                }
+                HideRubberBandWindow();
                 rubberBand = null;
             }
         }
